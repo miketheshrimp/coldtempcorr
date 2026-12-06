@@ -235,150 +235,111 @@ html[data-theme="day"] .mandatory-note { color: #8a6400; }
   .empty-state { min-height: 480px; }
   .hero { grid-template-columns: 1fr; gap: 28px; min-height: auto; }
 }
+/* ---- Phone layout (shared) ----
+   One set of phone rules, applied two ways: a real narrow viewport (JS adds
+   html.phone-layout when the viewport is ≤640px) or the desktop "Phone view"
+   simulator (same class when data-preview="phone"). :where() keeps the
+   specificity at a single class, so the override blocks below still win by
+   source order — exactly as they did when these declarations were copied
+   once under @media (max-width: 640px) and once under
+   html[data-preview="phone"]. Rules that genuinely differ between a real
+   phone and the simulator stay in the two small blocks after this one. */
+:where(html.phone-layout) .topbar { min-height: 54px; }
+:where(html.phone-layout) .brand { gap: 8px; }
+:where(html.phone-layout) .brand-mark { width: 30px; height: 30px; font-size: 16px; }
+:where(html.phone-layout) .brand strong { font-size: 13px; }
+:where(html.phone-layout) .brand small, :where(html.phone-layout) .eyebrow, :where(html.phone-layout) .theme-label { display: none; }
+:where(html.phone-layout) .status-cluster { gap: 6px; }
+:where(html.phone-layout) .theme-toggle { min-width: 32px; min-height: 32px; justify-content: center; padding: 5px; }
+:where(html.phone-layout) .status-pill { min-height: 32px; padding: 6px 9px; }
+:where(html.phone-layout) .status-pill span { display: none; }
+:where(html.phone-layout) main { overflow: hidden; }
+:where(html.phone-layout) .hero, :where(html.phone-layout) .method-section { display: none; }
+:where(html.phone-layout) footer { position: fixed; bottom: 0; z-index: 10; display: flex; min-height: 22px; height: 22px; background: var(--panel); font-size: 7px; }
+:where(html.phone-layout) footer span:first-child { display: none; }
+:where(html.phone-layout) .workspace { width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; grid-template-columns: 1fr; grid-template-rows: minmax(320px, 54%) minmax(0, 46%); box-shadow: none; }
+:where(html.phone-layout) .input-panel, :where(html.phone-layout) .results-panel { min-height: 0; padding: 10px 12px; overflow: hidden; }
+:where(html.phone-layout) .panel-heading h2, :where(html.phone-layout) .altitude-heading h2 { font-size: 16px; }
+:where(html.phone-layout) .step { width: 23px; height: 23px; font-size: 8px; }
+:where(html.phone-layout) .panel-heading > div, :where(html.phone-layout) .altitude-heading > div { gap: 7px; }
+:where(html.phone-layout) .text-button { font-size: 11px; padding: 5px 10px; }
+:where(html.phone-layout) .conditions-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; padding: 7px 0 8px; }
+:where(html.phone-layout) .field > span { margin-bottom: 4px; font-size: 9px; white-space: nowrap; }
+:where(html.phone-layout) .field small, :where(html.phone-layout) .segment-hint, :where(html.phone-layout) .column-labels { display: none; }
+:where(html.phone-layout) .input-shell { min-height: 38px; border-radius: 9px; }
+:where(html.phone-layout) .input-shell input { padding-left: 9px; font-size: 16px; }
+:where(html.phone-layout) .input-shell select { padding-left: 9px; font-size: 16px; }
+:where(html.phone-layout) .input-shell b { padding-right: 7px; font-size: 8px; }
+:where(html.phone-layout) .sign-toggle { min-width: 30px; height: 28px; margin-left: 6px; border-radius: 7px; font-size: 11px; padding: 0 5px; }
+:where(html.phone-layout) .altitude-heading { padding: 8px 0 5px; }
+:where(html.phone-layout) .altitude-rows { grid-template-columns: minmax(0,1fr); gap: 4px 6px; }
+:where(html.phone-layout) .altitude-row { grid-template-columns: minmax(0,1fr) 68px 20px 15px; gap: 3px; }
+:where(html.phone-layout) .toggle-wrap { display: none; }
+:where(html.phone-layout) .row-input { height: 34px; border-radius: 8px; font-size: 12px; padding-left: 7px; padding-right: 5px; }
+:where(html.phone-layout) .altitude-wrap .row-input { padding: 0 7px; font-size: 14px; font-variant-numeric: tabular-nums; }
+:where(html.phone-layout) .altitude-wrap span { display: none; }
+:where(html.phone-layout) .drag-handle { height: 32px; padding: 0 4px 0 0; font-size: 14px; }
+:where(html.phone-layout) .remove-row { padding: 0; }
+:where(html.phone-layout) .add-button, :where(html.phone-layout) .calculate-button { margin-top: 6px; min-height: 36px; height: 36px; vertical-align: top; }
+:where(html.phone-layout) .add-button { width: 35%; font-size: 10px; }
+:where(html.phone-layout) .calculate-button { width: calc(65% - 6px); display: inline-flex; padding: 0 13px; font-size: 11px; }
+:where(html.phone-layout) .validation { position: absolute; left: 12px; right: 12px; bottom: 52px; z-index: 4; margin: 0; }
+:where(html.phone-layout) .input-panel { position: relative; }
+:where(html.phone-layout) .results-panel { border-top: 1px solid var(--line); }
+:where(html.phone-layout) .results-heading { height: 28px; }
+:where(html.phone-layout) .results-heading .icon-button { width: 27px; height: 27px; font-size: 11px; }
+:where(html.phone-layout) .mobile-results-hint { display: block; margin-left: auto; }
+:where(html.phone-layout) .empty-state { min-height: 0; height: calc(100% - 28px); }
+:where(html.phone-layout) #results { height: calc(100% - 28px); display: grid; grid-auto-flow: column; grid-auto-columns: 92%; gap: 8px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
+:where(html.phone-layout) #results > * { height: 100%; min-width: 0; margin: 0; scroll-snap-align: start; }
+:where(html.phone-layout) .summary-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 6px; }
+:where(html.phone-layout) .summary-card, :where(html.phone-layout) .summary-card.featured { min-height: 0; padding: 9px; grid-column: auto; }
+:where(html.phone-layout) .summary-card strong { font-size: 21px; }
+:where(html.phone-layout) .summary-card small { font-size: 8px; }
+:where(html.phone-layout) .vsi-explainer { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 10px; padding: 18px; }
+:where(html.phone-layout) .chart-card, :where(html.phone-layout) .table-card { border-radius: 12px; }
+:where(html.phone-layout) .chart-title, :where(html.phone-layout) .table-title { padding: 9px 11px; }
+:where(html.phone-layout) .chart-title p { display: none; }
+:where(html.phone-layout) .canvas-wrap { height: calc(100% - 42px); padding: 5px; }
+:where(html.phone-layout) .table-scroll { height: calc(100% - 38px); overflow: auto; }
+:where(html.phone-layout) th, :where(html.phone-layout) td { padding: 7px 8px; font-size: 9px; }
+/* Real phone only: viewport sizing, safe-area insets, and the few rules
+   whose values differ from the simulator above. */
 @media (max-width: 640px) {
   html, body { width: 100%; height: 100%; overflow: hidden; }
   body { height: 100dvh; }
-  .topbar { min-height: 54px; height: max(54px, calc(44px + env(safe-area-inset-top, 0))); padding: env(safe-area-inset-top, 0) max(12px, env(safe-area-inset-right, 0)) 0 max(12px, env(safe-area-inset-left, 0)); position: relative; }
-  .brand { gap: 8px; }
-  .brand-mark { width: 30px; height: 30px; font-size: 16px; }
-  .brand strong { font-size: 13px; }
-  .brand small { display: none; }
-  .status-cluster { gap: 6px; }
+  .topbar { height: max(54px, calc(44px + env(safe-area-inset-top, 0))); padding: env(safe-area-inset-top, 0) max(12px, env(safe-area-inset-right, 0)) 0 max(12px, env(safe-area-inset-left, 0)); position: relative; }
   .device-toggle { display: none; }
-  .eyebrow { display: none; }
-  .theme-label { display: none; }
-  .theme-toggle { min-width: 32px; min-height: 32px; justify-content: center; padding: 5px; }
-  .status-pill { min-height: 32px; padding: 6px 9px; }
-  .status-pill span { display: none; }
-  main { height: calc(100dvh - max(54px, calc(44px + env(safe-area-inset-top, 0)))); overflow: hidden; }
+  main { height: calc(100dvh - max(54px, calc(44px + env(safe-area-inset-top, 0)))); }
   main { height: calc(100dvh - max(54px, calc(44px + env(safe-area-inset-top, 0))) - 22px); }
-  .hero, .method-section { display: none; }
-  footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; min-height: 22px; height: 22px; padding: 0 max(12px, env(safe-area-inset-right, 0)) env(safe-area-inset-bottom, 0) max(12px, env(safe-area-inset-left, 0)); background: var(--panel); font-size: 7px; }
-  footer span:first-child { display: none; }
-  .workspace { width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; grid-template-columns: 1fr; grid-template-rows: minmax(320px, 54%) minmax(0, 46%); box-shadow: none; }
-  .input-panel, .results-panel { min-height: 0; padding: 10px 12px; overflow: hidden; }
-  .panel-heading h2, .altitude-heading h2 { font-size: 16px; }
-  .step { width: 23px; height: 23px; font-size: 8px; }
-  .panel-heading > div, .altitude-heading > div { gap: 7px; }
-  .text-button { font-size: 11px; padding: 5px 10px; }
-  .conditions-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; padding: 7px 0 8px; }
-  .field > span { margin-bottom: 4px; font-size: 9px; white-space: nowrap; }
-  .field small { display: none; }
-  .input-shell { min-height: 38px; border-radius: 9px; }
-  .input-shell input { padding-left: 9px; font-size: 16px; }
-  .input-shell select { padding-left: 9px; font-size: 16px; }
-  .input-shell b { padding-right: 7px; font-size: 8px; }
-  .sign-toggle { min-width: 30px; height: 28px; margin-left: 6px; border-radius: 7px; font-size: 11px; padding: 0 5px; }
-  .altitude-heading { padding: 8px 0 5px; }
-  .segment-hint, .column-labels { display: none; }
+  footer { left: 0; right: 0; padding: 0 max(12px, env(safe-area-inset-right, 0)) env(safe-area-inset-bottom, 0) max(12px, env(safe-area-inset-left, 0)); }
   .count-label { font-size: 9px; }
-  .altitude-rows { grid-template-columns: minmax(0,1fr); gap: 4px 6px; }
-  .altitude-row { grid-template-columns: minmax(0,1fr) 68px 20px 15px; gap: 3px; }
-  .toggle-wrap { display: none; }
-  .row-input { height: 34px; border-radius: 8px; font-size: 12px; padding-left: 7px; padding-right: 5px; }
-  .altitude-wrap .row-input { padding: 0 7px; font-size: 14px; font-variant-numeric: tabular-nums; }
-  .altitude-wrap span { display: none; }
-  .drag-handle { height: 32px; padding: 0 4px 0 0; font-size: 14px; }
-  .remove-row { padding: 0; }
-  .add-button, .calculate-button { margin-top: 6px; min-height: 36px; height: 36px; vertical-align: top; }
-  .add-button { width: 35%; font-size: 10px; }
   .add-button span { font-size: 14px; margin-right: 2px; }
-  .calculate-button { width: calc(65% - 6px); display: inline-flex; padding: 0 13px; font-size: 11px; }
   .calculate-button span:last-child { font-size: 20px; }
-  .validation { position: absolute; left: 12px; right: 12px; bottom: 52px; z-index: 4; margin: 0; box-shadow: 0 8px 25px rgba(0,0,0,.2); }
-  .input-panel { position: relative; }
-  .results-panel { border-top: 1px solid var(--line); }
-  .results-heading { height: 28px; }
-  .results-heading .icon-button { width: 27px; height: 27px; font-size: 11px; }
-  .mobile-results-hint { display: block; margin-left: auto; }
-  .empty-state { min-height: 0; height: calc(100% - 28px); }
+  .validation { box-shadow: 0 8px 25px rgba(0,0,0,.2); }
   .radar { width: 74px; height: 74px; background: repeating-radial-gradient(circle, transparent 0 12px, rgba(103,216,255,.09) 13px 14px); }
   .empty-state h3 { margin: 10px 0 3px; font-size: 19px; }
   .empty-state p { margin: 0; max-width: 280px; font-size: 10px; line-height: 1.4; }
-  #results { height: calc(100% - 28px); display: grid; grid-auto-flow: column; grid-auto-columns: 92%; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 6px 0 max(8px, env(safe-area-inset-bottom, 0)); scroll-snap-type: x mandatory; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
-  #results > * { height: 100%; min-width: 0; margin: 0; scroll-snap-align: start; }
-  .summary-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 6px; }
-  .summary-card, .summary-card.featured { min-height: 0; padding: 9px; grid-column: auto; }
-  .summary-card strong { font-size: 21px; }
-  .summary-card small { font-size: 8px; }
-  .vsi-explainer { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 10px; padding: 18px; }
+  #results { padding: 6px 0 max(8px, env(safe-area-inset-bottom, 0)); overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
   .vsi-explainer strong { font-size: 27px; }
   .vsi-explainer p { max-width: 270px; }
-  .chart-card, .table-card { border-radius: 12px; }
-  .chart-title, .table-title { padding: 9px 11px; }
   .chart-title { align-items: center; flex-direction: row; }
-  .chart-title p { display: none; }
   .legend { gap: 8px; font-size: 7px; }
   .legend i { width: 10px; }
-  .canvas-wrap { height: calc(100% - 42px); padding: 5px; }
-  .table-scroll { height: calc(100% - 38px); overflow: auto; }
-  th, td { padding: 7px 8px; font-size: 9px; }
   .method-note { padding: 14px; border: 1px solid var(--line); border-radius: 12px; overflow-y: auto; }
 }
+/* Simulator only: the fixed 390×844 phone frame on a desktop page, and the
+   few values that differ from a real phone above. */
 @media (min-width: 641px) {
   html[data-preview="phone"] { background: #02090e; }
   html[data-preview="phone"] body { width: 390px; height: 844px; max-height: 100vh; margin: 0 auto; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 18px 60px rgba(0,0,0,.4); }
-  html[data-preview="phone"] .topbar { min-height: 54px; height: 54px; padding: 0 12px; }
-  html[data-preview="phone"] .brand { gap: 8px; }
-  html[data-preview="phone"] .brand-mark { width: 30px; height: 30px; font-size: 16px; }
-  html[data-preview="phone"] .brand strong { font-size: 13px; }
-  html[data-preview="phone"] .brand small, html[data-preview="phone"] .eyebrow, html[data-preview="phone"] .theme-label { display: none; }
-  html[data-preview="phone"] .status-cluster { gap: 6px; }
+  html[data-preview="phone"] .topbar { height: 54px; padding: 0 12px; }
   html[data-preview="phone"] .device-toggle { min-height: 30px; padding: 0 7px; font-size: 7px; }
-  html[data-preview="phone"] .theme-toggle { min-width: 32px; min-height: 32px; justify-content: center; padding: 5px; }
-  html[data-preview="phone"] .status-pill { min-height: 32px; padding: 6px 9px; }
-  html[data-preview="phone"] .status-pill span { display: none; }
-  html[data-preview="phone"] main { height: calc(100% - 76px); overflow: hidden; }
-  html[data-preview="phone"] .hero, html[data-preview="phone"] .method-section { display: none; }
-  html[data-preview="phone"] footer { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 10; display: flex; width: 390px; min-height: 22px; height: 22px; padding: 0 12px; background: var(--panel); font-size: 7px; }
-  html[data-preview="phone"] footer span:first-child { display: none; }
-  html[data-preview="phone"] .workspace { width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; grid-template-columns: 1fr; grid-template-rows: minmax(320px, 54%) minmax(0, 46%); box-shadow: none; }
-  html[data-preview="phone"] .input-panel, html[data-preview="phone"] .results-panel { min-height: 0; padding: 10px 12px; overflow: hidden; }
-  html[data-preview="phone"] .panel-heading h2, html[data-preview="phone"] .altitude-heading h2 { font-size: 16px; }
-  html[data-preview="phone"] .step { width: 23px; height: 23px; font-size: 8px; }
-  html[data-preview="phone"] .panel-heading > div, html[data-preview="phone"] .altitude-heading > div { gap: 7px; }
-  html[data-preview="phone"] .text-button { font-size: 11px; padding: 5px 10px; }
-  html[data-preview="phone"] .conditions-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; padding: 7px 0 8px; }
-  html[data-preview="phone"] .field > span { margin-bottom: 4px; font-size: 9px; white-space: nowrap; }
-  html[data-preview="phone"] .field small, html[data-preview="phone"] .segment-hint, html[data-preview="phone"] .column-labels { display: none; }
-  html[data-preview="phone"] .input-shell { min-height: 38px; border-radius: 9px; }
-  html[data-preview="phone"] .input-shell input { padding-left: 9px; font-size: 16px; }
-  html[data-preview="phone"] .input-shell select { padding-left: 9px; font-size: 16px; }
-  html[data-preview="phone"] .input-shell b { padding-right: 7px; font-size: 8px; }
-  html[data-preview="phone"] .sign-toggle { min-width: 30px; height: 28px; margin-left: 6px; border-radius: 7px; font-size: 11px; padding: 0 5px; }
-  html[data-preview="phone"] .altitude-heading { padding: 8px 0 5px; }
-  html[data-preview="phone"] .altitude-rows { grid-template-columns: minmax(0,1fr); gap: 4px 6px; }
-  html[data-preview="phone"] .altitude-row { grid-template-columns: minmax(0,1fr) 68px 20px 15px; gap: 3px; }
-  html[data-preview="phone"] .toggle-wrap { display: none; }
-  html[data-preview="phone"] .row-input { height: 34px; border-radius: 8px; font-size: 12px; padding-left: 7px; padding-right: 5px; }
-  html[data-preview="phone"] .altitude-wrap .row-input { padding: 0 7px; font-size: 14px; font-variant-numeric: tabular-nums; }
-  html[data-preview="phone"] .altitude-wrap span { display: none; }
-  html[data-preview="phone"] .drag-handle { height: 32px; padding: 0 4px 0 0; font-size: 14px; }
-  html[data-preview="phone"] .remove-row { padding: 0; }
-  html[data-preview="phone"] .add-button, html[data-preview="phone"] .calculate-button { margin-top: 6px; min-height: 36px; height: 36px; vertical-align: top; }
-  html[data-preview="phone"] .add-button { width: 35%; font-size: 10px; }
-  html[data-preview="phone"] .calculate-button { width: calc(65% - 6px); display: inline-flex; padding: 0 13px; font-size: 11px; }
-  html[data-preview="phone"] .validation { position: absolute; left: 12px; right: 12px; bottom: 52px; z-index: 4; margin: 0; }
-  html[data-preview="phone"] .input-panel { position: relative; }
-  html[data-preview="phone"] .results-panel { border-top: 1px solid var(--line); }
-  html[data-preview="phone"] .results-heading { height: 28px; }
-  html[data-preview="phone"] .results-heading .icon-button { width: 27px; height: 27px; font-size: 11px; }
-  html[data-preview="phone"] .mobile-results-hint { display: block; margin-left: auto; }
-  html[data-preview="phone"] .empty-state { min-height: 0; height: calc(100% - 28px); }
-  html[data-preview="phone"] #results { height: calc(100% - 28px); display: grid; grid-auto-flow: column; grid-auto-columns: 92%; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 6px 0 8px; scroll-snap-type: x mandatory; }
-  html[data-preview="phone"] #results > * { height: 100%; min-width: 0; margin: 0; scroll-snap-align: start; }
-  html[data-preview="phone"] .summary-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 6px; }
-  html[data-preview="phone"] .summary-card, html[data-preview="phone"] .summary-card.featured { min-height: 0; padding: 9px; }
-  html[data-preview="phone"] .summary-card strong { font-size: 21px; }
-  html[data-preview="phone"] .summary-card small { font-size: 8px; }
-  html[data-preview="phone"] .vsi-explainer { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 10px; padding: 18px; }
-  html[data-preview="phone"] .chart-card, html[data-preview="phone"] .table-card { border-radius: 12px; }
-  html[data-preview="phone"] .chart-title, html[data-preview="phone"] .table-title { padding: 9px 11px; }
-  html[data-preview="phone"] .chart-title p { display: none; }
-  html[data-preview="phone"] .canvas-wrap { height: calc(100% - 42px); padding: 5px; }
-  html[data-preview="phone"] .table-scroll { height: calc(100% - 38px); overflow: auto; }
-  html[data-preview="phone"] th, html[data-preview="phone"] td { padding: 7px 8px; font-size: 9px; }
+  html[data-preview="phone"] main { height: calc(100% - 76px); }
+  html[data-preview="phone"] footer { left: 50%; transform: translateX(-50%); width: 390px; padding: 0 12px; }
+  html[data-preview="phone"] #results { padding: 6px 0 8px; }
 }
+
 @media print {
   .topbar, .hero, .input-panel, .method-section, footer, .icon-button { display: none !important; }
   body, .workspace, .results-panel { background: white; color: #101820; }
@@ -391,73 +352,46 @@ html[data-theme="day"] .mandatory-note { color: #8a6400; }
   td strong { color: #274600; }
 }
 
-@media (max-width: 640px) {
-  .mode-switch { margin: 6px 12px; padding: 0; }
-  .mode-button { padding: 7px 13px; font-size: 11px; }
-  .workspace { height: calc(100% - 42px); }
-  .hot-conditions-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
-  .hot-summary-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
-  #hotResults { overflow-y: auto; }
-}
-@media (min-width: 641px) {
-  html[data-preview="phone"] .mode-switch { margin: 6px 12px; padding: 0; }
-  html[data-preview="phone"] .workspace { height: calc(100% - 42px); }
-  html[data-preview="phone"] .hot-summary-grid { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr; }
-}
-
-@media (max-width: 640px) {
-  .hot-table .table-scroll { overflow-x: hidden; height: auto; }
-  .hot-table th, .hot-table td { padding: 7px 5px; font-size: 9px; }
-  .hot-table .table-title { flex-wrap: wrap; gap: 4px; }
-}
-@media (min-width: 641px) {
-  html[data-preview="phone"] .hot-table .table-scroll { overflow-x: hidden; height: auto; }
-  html[data-preview="phone"] .hot-table th, html[data-preview="phone"] .hot-table td { padding: 7px 5px; font-size: 9px; }
-}
-
-@media (max-width: 640px) {
-  .status-pill .update-icon { display: inline-block; }
-}
-@media (min-width: 641px) {
-  html[data-preview="phone"] .status-pill .update-icon { display: inline-block; }
-}
-
+/* Shared phone rules for the trailing blocks (same phone-layout scheme as
+   above): mode switch, Hot table, update icon, the v1.0.14 input-panel scroll
+   fix, and the v1.0.15 full-page layout. */
+:where(html.phone-layout) .mode-switch { margin: 6px 12px; padding: 0; }
+:where(html.phone-layout) .workspace { height: calc(100% - 42px); }
+:where(html.phone-layout) .hot-table .table-scroll { overflow-x: hidden; height: auto; }
+:where(html.phone-layout) .hot-table th, :where(html.phone-layout) .hot-table td { padding: 7px 5px; font-size: 9px; }
+:where(html.phone-layout) .status-pill .update-icon { display: inline-block; }
 /* Phone fix v1.0.14: the input panel must scroll instead of clipping, so Section 3
    can never cover Calculate again, however tall Section 2 gets. The note stays
    centered, but compact on phone so it costs only ~6px more than the original. */
-@media (max-width: 640px) {
-  .input-panel { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
-  .mandatory-note { margin: 2px 0 8px; }
-}
-@media (min-width: 641px) {
-  html[data-preview="phone"] .input-panel { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
-  html[data-preview="phone"] .mandatory-note { margin: 2px 0 8px; }
-}
-
-/* Phone full-page layout v1.0.15 (LOCAL ONLY, not deployed):
+:where(html.phone-layout) .input-panel { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+:where(html.phone-layout) .mandatory-note { margin: 2px 0 8px; }
+/* Phone full-page layout v1.0.15:
    Drop the 54%/46% split-screen. The whole page scrolls as one document:
    Sections 1 + 2 are in the normal flow and fit in one view, Section 3 sits
    below them and is reached by scrolling the page down, not by scrolling
    inside the input panel. The 1.0.14 scroll-inside-panel rule is superseded
    by this: input panel height is auto and overflow is visible. */
+:where(html.phone-layout) main { height: auto; overflow: visible; }
+:where(html.phone-layout) .workspace { height: auto; grid-template-rows: auto auto; }
+:where(html.phone-layout) .input-panel, :where(html.phone-layout) .results-panel { height: auto; overflow: visible; }
+:where(html.phone-layout) .empty-state { height: auto; min-height: 0; }
+:where(html.phone-layout) #results { height: auto; overflow-y: visible; }
+:where(html.phone-layout) footer { position: static; }
+/* Real phone only for the trailing blocks. */
 @media (max-width: 640px) {
+  .mode-button { padding: 7px 13px; font-size: 11px; }
+  .hot-conditions-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .hot-summary-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+  #hotResults { overflow-y: auto; }
+  .hot-table .table-title { flex-wrap: wrap; gap: 4px; }
   html, body { height: auto; overflow: auto; }
   body { height: auto; }
-  main { height: auto; overflow: visible; }
-  .workspace { height: auto; grid-template-rows: auto auto; }
-  .input-panel, .results-panel { height: auto; overflow: visible; }
   .input-panel { overflow-y: visible; overflow-x: visible; }
   .results-panel { border-top: 1px solid var(--line); }
-  .empty-state { height: auto; min-height: 0; }
-  #results { height: auto; overflow-y: visible; }
-  footer { position: static; }
 }
+/* Simulator only for the trailing blocks. */
 @media (min-width: 641px) {
+  html[data-preview="phone"] .hot-summary-grid { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr; }
   html[data-preview="phone"] body { height: auto; overflow: visible; }
-  html[data-preview="phone"] main { height: auto; overflow: visible; }
-  html[data-preview="phone"] .workspace { height: auto; grid-template-rows: auto auto; }
-  html[data-preview="phone"] .input-panel, html[data-preview="phone"] .results-panel { height: auto; overflow: visible; }
-  html[data-preview="phone"] .empty-state { height: auto; min-height: 0; }
-  html[data-preview="phone"] #results { height: auto; overflow-y: visible; }
-  html[data-preview="phone"] footer { position: static; transform: none; width: auto; }
+  html[data-preview="phone"] footer { transform: none; width: auto; }
 }

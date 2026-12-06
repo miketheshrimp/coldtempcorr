@@ -167,6 +167,31 @@ function clearValidation() { $('validation').hidden = true; }
 // old design used a toggle button for the sign).
 function headwindFromWind(speed, angleDeg) { return speed * Math.cos(angleDeg * Math.PI / 180); }
 
+// Shared aero model, used by the Cold and Hot pages alike (it used to be
+// copy-pasted in both calculate functions): station pressure from QNH and
+// elevation via the ISA pressure formula, density ratio from station pressure
+// and actual OAT, TAS = IAS / sqrt(sigma), GS = TAS − headwind component
+// (tailwind is negative headwind). Compressibility and instrument/position
+// error are ignored, so TAS is a planning estimate, not a flight-manual value.
+function aeroConditions({ ias, qnh, elevation, tempC, headwind }) {
+  const elevM = elevation * 0.3048;
+  const pressureRatio = (qnh / 1013.25) * Math.pow(1 - 0.0065 * elevM / 288.15, 5.25588);
+  const sigma = pressureRatio * (288.15 / (tempC + 273.15));
+  const tas = ias / Math.sqrt(sigma);
+  return { pressureRatio, sigma, tas, groundspeed: tas - headwind };
+}
+function windPhraseFor(headwind) {
+  return headwind >= 0 ? `headwind ${Math.round(headwind)} kt` : `tailwind ${Math.round(-headwind)} kt`;
+}
+// Wind angle/speed range checks, shared by both pages (the pages only differ
+// in how they show the message). Returns the message, or null when valid.
+function windRangeError(windAngle, windSpeed, headwind) {
+  if (!Number.isFinite(windAngle) || windAngle < 0 || windAngle > 180) return 'Enter a wind angle between 0° and 180°.';
+  if (!Number.isFinite(windSpeed) || windSpeed < 0 || windSpeed > 200) return 'Enter a wind speed between 0 and 200 knots.';
+  if (!Number.isFinite(headwind) || headwind < -200 || headwind > 200) return 'The calculated headwind component is out of range — check wind angle and speed.';
+  return null;
+}
+
 function bracket(value, points) {
   if (value <= points[0]) return [points[0], points[1]];
   if (value >= points[points.length - 1]) return [points[points.length - 2], points[points.length - 1]];
@@ -238,9 +263,8 @@ function calculate() {
   if (!Number.isFinite(elevation) || elevation < -1500 || elevation > 15000) return showValidation('Enter a valid airport elevation between −1,500 and 15,000 ft MSL.');
   if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showValidation('Enter a QNH between 900 and 1,100 hPa.');
   if (!Number.isFinite(ias) || ias <= 0 || ias > 600) return showValidation('Enter an IAS between 1 and 600 knots.');
-  if (!Number.isFinite(windAngle) || windAngle < 0 || windAngle > 180) return showValidation('Enter a wind angle between 0° and 180°.');
-  if (!Number.isFinite(windSpeed) || windSpeed < 0 || windSpeed > 200) return showValidation('Enter a wind speed between 0 and 200 knots.');
-  if (!Number.isFinite(headwind) || headwind < -200 || headwind > 200) return showValidation('The calculated headwind component is out of range — check wind angle and speed.');
+  const windErr = windRangeError(windAngle, windSpeed, headwind);
+  if (windErr) return showValidation(windErr);
   if (!Number.isFinite(angleDeg) || angleDeg < 2.8 || angleDeg > 3.5) return showValidation('Select a glide slope angle between 2.8° and 3.5°.');
   if (!rows.length) return showValidation('Switch on at least one altitude entry. Active FAF and DA/MDA rows are required for the final-segment analysis.');
   if (rows.some(r => !r.altitudeValue || !Number.isFinite(r.altitude))) return showValidation('Enter a published altitude for every active row.');
@@ -258,15 +282,10 @@ function calculate() {
   if (publishedDrop <= 0) return showValidation('The FAF altitude must be higher than the DA/MDA altitude.');
   const trueDrop = faf.trueUncorrected - map.trueUncorrected;
   if (trueDrop <= 0) return showValidation('The calculated cold true height at FAF must be higher than at DA/MDA.');
-  // Groundspeed is derived, not entered — same model as the Hot page:
-  // TAS = IAS / sqrt(density ratio), density ratio from station pressure and
-  // actual OAT; GS = TAS − headwind component (tailwind is negative headwind).
+  // Groundspeed is derived, not entered — same shared model as the Hot page
+  // (see aeroConditions): TAS from density ratio, GS = TAS − headwind.
   // Station pressure comes from the local QNH entered on this page.
-  const elevM = elevation * 0.3048;
-  const pressureRatio = (qnh / 1013.25) * Math.pow(1 - 0.0065 * elevM / 288.15, 5.25588);
-  const sigma = pressureRatio * (288.15 / (temp + 273.15));
-  const tas = ias / Math.sqrt(sigma);
-  const groundspeed = tas - headwind;
+  const { tas, groundspeed } = aeroConditions({ ias, qnh, elevation, tempC: temp, headwind });
   if (!Number.isFinite(groundspeed) || groundspeed <= 0) return showValidation('The calculated groundspeed is not positive — check IAS and headwind component.');
   const gradient = Math.tan(angleDeg * Math.PI / 180);
   const segmentDistanceFt = publishedDrop / gradient;
@@ -278,7 +297,7 @@ function calculate() {
   const layerScale = trueDrop / publishedDrop;
   const indicatedVs = actualVs / layerScale;
   const samePathIndicatedVs = standardVs / layerScale;
-  const windPhrase = headwind >= 0 ? `headwind ${Math.round(headwind)} kt` : `tailwind ${Math.round(-headwind)} kt`;
+  const windPhrase = windPhraseFor(headwind);
   lastResults = { temp, elevation, qnh, ias, tas, headwind, windAngle, windSpeed, windPhrase, angleDeg, gradient, groundspeed, computed, faf, map, publishedDrop, trueDrop, segmentDistanceFt, actualGradient, standardAngle, actualAngle, standardVs, actualVs, layerScale, indicatedVs, samePathIndicatedVs };
   renderResults(lastResults);
 }
@@ -413,22 +432,13 @@ function calculateHot() {
   if (!Number.isFinite(elevation) || elevation < -1500 || elevation > 15000) return showHotValidation('Enter a valid airport elevation between −1,500 and 15,000 ft MSL.');
   if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showHotValidation('Enter a QNH between 900 and 1,100 hPa.');
   if (!Number.isFinite(ias) || ias <= 0 || ias > 600) return showHotValidation('Enter an IAS between 1 and 600 knots.');
-  if (!Number.isFinite(windAngle) || windAngle < 0 || windAngle > 180) return showHotValidation('Enter a wind angle between 0° and 180°.');
-  if (!Number.isFinite(windSpeed) || windSpeed < 0 || windSpeed > 200) return showHotValidation('Enter a wind speed between 0 and 200 knots.');
-  if (!Number.isFinite(headwind) || headwind < -200 || headwind > 200) return showHotValidation('The calculated headwind component is out of range — check wind angle and speed.');
+  const windErr = windRangeError(windAngle, windSpeed, headwind);
+  if (windErr) return showHotValidation(windErr);
   if (!Number.isFinite(angleDeg) || angleDeg < 0.5 || angleDeg > 6) return showHotValidation('Enter a glide slope angle between 0.5° and 6°.');
-  // Groundspeed, calculated (not entered): IAS -> TAS -> GS.
-  // TAS from density ratio, low-speed approximation: TAS = IAS / sqrt(sigma), sigma = rho / rho0.
-  // rho/rho0 = (p/p0) x (T0/T), with station pressure p from QNH and elevation using the ISA
-  // pressure formula scaled by QNH: p/p0 = (QNH/1013.25) x (1 - 0.0065 x elev_m / 288.15)^5.25588.
-  // This is the altimeter-consistent station pressure for that QNH. T = OAT in kelvin.
-  // Compressibility and instrument/position error are ignored, so TAS is a planning estimate,
-  // not a flight-manual value.
-  const elevM = elevation * 0.3048;
-  const pressureRatio = (qnh / 1013.25) * Math.pow(1 - 0.0065 * elevM / 288.15, 5.25588);
-  const sigma = pressureRatio * (288.15 / (oat + 273.15));
-  const tas = ias / Math.sqrt(sigma);
-  const groundspeed = tas - headwind; // headwind positive reduces GS; tailwind (negative) increases it
+  // Groundspeed, calculated (not entered): IAS -> TAS -> GS, shared model
+  // (see aeroConditions). Station pressure p from QNH and elevation using the
+  // ISA pressure formula scaled by QNH; T = OAT in kelvin.
+  const { pressureRatio, sigma, tas, groundspeed } = aeroConditions({ ias, qnh, elevation, tempC: oat, headwind });
   if (!Number.isFinite(groundspeed) || groundspeed <= 0) return showHotValidation('The calculated groundspeed is not positive — check IAS and headwind component.');
   // Pressure-rate VSI model: indicated rate = true rate x (ISA absolute temp / actual absolute temp).
   // ISA temperature falls with altitude at the standard lapse rate, 1.98°C per 1,000 ft, so the
@@ -444,7 +454,7 @@ function calculateHot() {
   const fmcTrueVs = nominalVs * ratio; // what that baro path really does in hot air
   const fmcAngle = Math.atan(gradient * ratio) * 180 / Math.PI;
   const geoPct = (1 / ratio - 1) * 100;
-  const windPhrase = headwind >= 0 ? `headwind ${Math.round(headwind)} kt` : `tailwind ${Math.round(-headwind)} kt`;
+  const windPhrase = windPhraseFor(headwind);
   $('hotEmptyState').hidden = true;
   $('hotResults').hidden = false;
   $('hotGroundspeedOut').textContent = `${Math.round(groundspeed)} kt`;
@@ -487,12 +497,24 @@ $('themeToggle').addEventListener('click', () => {
   syncThemeControl();
   if (lastResults) requestAnimationFrame(() => drawChart(lastResults));
 });
+// One phone layout, two ways in: a real narrow viewport, or the desktop
+// "Phone view" simulator. The shared phone rules in styles.css hang off
+// html.phone-layout (through :where(), so specificity stays at one class and
+// the later override blocks keep working by source order), instead of the
+// same declarations being copied once under @media (max-width: 640px) and
+// once under html[data-preview="phone"].
+function syncPhoneLayout() {
+  const narrow = window.matchMedia('(max-width: 640px)').matches;
+  document.documentElement.classList.toggle('phone-layout', narrow || document.documentElement.dataset.preview === 'phone');
+}
+window.matchMedia('(max-width: 640px)').addEventListener('change', syncPhoneLayout);
 const deviceToggle = $('deviceToggle');
 deviceToggle.addEventListener('click', () => {
   const phonePreview = document.documentElement.dataset.preview !== 'phone';
   document.documentElement.dataset.preview = phonePreview ? 'phone' : 'normal';
   try { localStorage.setItem('cold-altitude-preview', document.documentElement.dataset.preview); } catch {}
   syncDeviceControl();
+  syncPhoneLayout();
   if (lastResults) requestAnimationFrame(() => drawChart(lastResults));
 });
 function syncDeviceControl() {
@@ -503,6 +525,7 @@ function syncDeviceControl() {
 }
 try { document.documentElement.dataset.preview = localStorage.getItem('cold-altitude-preview') || 'normal'; } catch { document.documentElement.dataset.preview = 'normal'; }
 syncDeviceControl();
+syncPhoneLayout();
 function syncThemeControl() {
   const isNight = document.documentElement.dataset.theme === 'night';
   const button = $('themeToggle');
@@ -530,7 +553,17 @@ $('clearCold').addEventListener('click', () => {
   clearValidation(); lastResults = null; $('emptyState').hidden = false; $('results').hidden = true;
 });
 $('printResults').addEventListener('click', () => window.print());
-window.addEventListener('resize', () => { if (lastResults) drawChart(lastResults); });
+// Resize redraw is throttled through requestAnimationFrame: dragging a split
+// screen or rotating the phone fires dozens of resize events a second, and
+// drawChart reads layout (getBoundingClientRect) then writes canvas size, so
+// redrawing on every event forces repeated synchronous reflows. Only the
+// latest frame redraws.
+let resizeRaf = 0;
+window.addEventListener('resize', () => {
+  if (!lastResults) return;
+  cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(() => drawChart(lastResults));
+});
 
 async function setupOffline() {
   const status = $('offlineStatus');
