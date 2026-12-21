@@ -309,9 +309,14 @@ function setCanonical(id, canonical) {
   if (id === 'hotTemperature' && el.dataset.canonical === '') { hotTempNegative = false; syncHotTempSign(); }
   renderUnitField(id);
 }
+// Altimeter settings are often given without the decimal point: in inHg
+// mode an entry above 100 is read as hundredths (2992 -> 29.92).
+function correctedDisplay(id, display) {
+  return FIELD_UNIT_TYPE[id] === 'qnh' && units.qnh === 'inhg' && display > 100 ? display / 100 : display;
+}
 function syncCanonicalFromDisplay(id) {
   const display = parseDisplayValue(id);
-  $(id).dataset.canonical = Number.isFinite(display) ? String(displayToCanonical(FIELD_UNIT_TYPE[id], display)) : '';
+  $(id).dataset.canonical = Number.isFinite(display) ? String(displayToCanonical(FIELD_UNIT_TYPE[id], correctedDisplay(id, display))) : '';
 }
 // Round a typed decimal to the field's precision. Only when rounding
 // actually changes the value does the canonical value follow the rounded
@@ -319,11 +324,12 @@ function syncCanonicalFromDisplay(id) {
 // for 10 kt) must not overwrite it with the rounded conversion.
 function normalizeUnitField(id) {
   const el = $(id);
-  const display = parseDisplayValue(id);
-  if (!Number.isFinite(display)) return;
+  const rawDisplay = parseDisplayValue(id);
+  if (!Number.isFinite(rawDisplay)) return;
+  const display = correctedDisplay(id, rawDisplay);
   const decimals = unitDecimals(FIELD_UNIT_TYPE[id]);
   const rounded = roundHalfAway(display, decimals);
-  if (rounded !== display) {
+  if (rounded !== display || display !== rawDisplay) {
     el.dataset.canonical = String(displayToCanonical(FIELD_UNIT_TYPE[id], rounded));
     renderUnitField(id);
   } else if (el.value.trim() !== String(id === 'hotTemperature' ? Math.abs(rounded) : rounded)) {
@@ -348,7 +354,7 @@ function applyUnitType(type) {
   const def = UNIT_TYPES[type];
   const other = def.options.find(option => option !== units[type]);
   document.querySelectorAll(`.unit-toggle[data-unit="${type}"]`).forEach(button => {
-    button.textContent = def.labels[units[type]];
+    button.querySelectorAll('.unit-opt').forEach(opt => opt.classList.toggle('is-active', opt.dataset.opt === units[type]));
     button.setAttribute('aria-label', `${type === 'wind' ? 'Wind speed' : type === 'qnh' ? 'QNH' : 'Temperature'} unit ${def.labels[units[type]]} — switch to ${def.labels[other]}`);
   });
   for (const id of def.fields) {

@@ -80,7 +80,7 @@
             <span>Airport temperature</span>
             <div class="input-shell mandatory-shell">
               <input id="temperature" name="temperature" autocomplete="off" type="number" inputmode="decimal" min="-50" max="0" step="1" placeholder="—" aria-describedby="tempHint">
-              <button type="button" class="unit-toggle" data-unit="temp" aria-label="Temperature unit °C — switch to °F">°C</button>
+              <button type="button" class="unit-toggle" data-unit="temp" aria-label="Temperature unit °C — switch to °F"><span class="unit-opt is-active" data-opt="c">°C</span><span class="unit-opt" data-opt="f">°F</span></button>
             </div>
             <small id="tempHint">Type 0–50; the minus sign is added automatically</small>
           </label>
@@ -96,7 +96,7 @@
             <span>QNH</span>
             <div class="input-shell">
               <input id="coldQnh" name="coldQnh" autocomplete="off" type="number" inputmode="decimal" min="900" max="1100" step="1" value="1013" placeholder="—">
-              <button type="button" class="unit-toggle" data-unit="qnh" aria-label="QNH unit hPa — switch to inHg">hPa</button>
+              <button type="button" class="unit-toggle" data-unit="qnh" aria-label="QNH unit hPa — switch to inHg"><span class="unit-opt is-active" data-opt="hpa">hPa</span><span class="unit-opt" data-opt="inhg">inHg</span></button>
             </div>
             <small>Local sea-level pressure. Affects air density and therefore TAS.</small>
           </label>
@@ -120,7 +120,7 @@
             <span>Wind speed</span>
             <div class="input-shell mandatory-shell">
               <input id="coldWindSpeed" name="coldWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="103" step="1" placeholder="—">
-              <button type="button" class="unit-toggle" data-unit="wind" aria-label="Wind speed unit m/s — switch to knots">m/s</button>
+              <button type="button" class="unit-toggle" data-unit="wind" aria-label="Wind speed unit m/s — switch to knots"><span class="unit-opt is-active" data-opt="ms">m/s</span><span class="unit-opt" data-opt="kt">kt</span></button>
             </div>
             <small>Headwind component is calculated: speed × cos(angle)</small>
           </label>
@@ -264,7 +264,7 @@
             <div class="input-shell">
               <button id="hotTempSign" class="sign-toggle" type="button" aria-pressed="false" aria-label="Toggle positive or negative temperature">+</button>
               <input id="hotTemperature" name="hotTemperature" autocomplete="off" type="number" inputmode="decimal" min="0" max="50" step="1" placeholder="—">
-              <button type="button" class="unit-toggle" data-unit="temp" aria-label="Temperature unit °C — switch to °F">°C</button>
+              <button type="button" class="unit-toggle" data-unit="temp" aria-label="Temperature unit °C — switch to °F"><span class="unit-opt is-active" data-opt="c">°C</span><span class="unit-opt" data-opt="f">°F</span></button>
             </div>
             <small>OAT, e.g. airport or current OAT. Tap +/− for a below-zero OAT.</small>
           </label>
@@ -280,7 +280,7 @@
             <span>QNH</span>
             <div class="input-shell">
               <input id="hotQnh" name="hotQnh" autocomplete="off" type="number" inputmode="decimal" min="900" max="1100" step="1" value="1013" placeholder="—">
-              <button type="button" class="unit-toggle" data-unit="qnh" aria-label="QNH unit hPa — switch to inHg">hPa</button>
+              <button type="button" class="unit-toggle" data-unit="qnh" aria-label="QNH unit hPa — switch to inHg"><span class="unit-opt is-active" data-opt="hpa">hPa</span><span class="unit-opt" data-opt="inhg">inHg</span></button>
             </div>
             <small>Local sea-level pressure. Affects air density and therefore TAS.</small>
           </label>
@@ -304,7 +304,7 @@
             <span>Wind speed</span>
             <div class="input-shell">
               <input id="hotWindSpeed" name="hotWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="103" step="1" placeholder="—">
-              <button type="button" class="unit-toggle" data-unit="wind" aria-label="Wind speed unit m/s — switch to knots">m/s</button>
+              <button type="button" class="unit-toggle" data-unit="wind" aria-label="Wind speed unit m/s — switch to knots"><span class="unit-opt is-active" data-opt="ms">m/s</span><span class="unit-opt" data-opt="kt">kt</span></button>
             </div>
             <small>Headwind component is calculated: speed × cos(angle). Groundspeed is calculated, not entered.</small>
           </label>
@@ -407,9 +407,9 @@
 
   <footer>
     <span>Temperature &amp; Descent Calculator</span>
-    <span>Version 1.3.7 · Works offline after first successful load</span>
+    <span>Version 1.3.8 · Works offline after first successful load</span>
   </footer>
 
-  <script src="app.js?v=1.3.7" defer></script>
+  <script src="app.js?v=1.3.8" defer></script>
 </body>
 </html>
