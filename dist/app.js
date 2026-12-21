@@ -85,19 +85,31 @@ function setupRowReordering(row) {
   let holdTimer = null;
   let dragging = false;
   let pointerId = null;
+  let pointerX = 0;
   let pointerY = 0;
+  let grabOffsetX = 0;
   let grabOffsetY = 0;
   let placeholder = null;
 
-  const movePlaceholder = clientY => {
+  const movePlaceholder = (clientX, clientY) => {
     const siblings = [...rowsEl.querySelectorAll('.altitude-row')].filter(item => item !== row);
-    const next = siblings.find(item => clientY < item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2);
+    // Phone layout shows two entries per line, so insertion follows reading
+    // order (left-to-right, top-to-bottom) using both axes. The single-column
+    // layout keeps the original vertical-only rule.
+    const twoUp = document.documentElement.classList.contains('phone-layout');
+    const next = siblings.find(item => {
+      const rect = item.getBoundingClientRect();
+      if (!twoUp) return clientY < rect.top + rect.height / 2;
+      if (clientY < rect.top) return true;
+      return clientY <= rect.bottom && clientX < rect.left + rect.width / 2;
+    });
     rowsEl.insertBefore(placeholder, next || null);
   };
 
   const startDragging = () => {
     const rect = row.getBoundingClientRect();
     dragging = true;
+    grabOffsetX = Math.max(0, Math.min(rect.width, pointerX - rect.left));
     grabOffsetY = Math.max(0, Math.min(rect.height, pointerY - rect.top));
     placeholder = document.createElement('div');
     placeholder.className = 'altitude-row-placeholder';
@@ -118,13 +130,17 @@ function setupRowReordering(row) {
 
   const move = event => {
     if (event.pointerId !== pointerId) return;
+    pointerX = event.clientX;
     pointerY = event.clientY;
     if (!dragging) return;
     event.preventDefault();
+    if (document.documentElement.classList.contains('phone-layout')) {
+      row.style.left = `${pointerX - grabOffsetX}px`;
+    }
     row.style.top = `${pointerY - grabOffsetY}px`;
     if (pointerY < 70) window.scrollBy(0, -10);
     if (pointerY > window.innerHeight - 70) window.scrollBy(0, 10);
-    movePlaceholder(pointerY);
+    movePlaceholder(pointerX, pointerY);
   };
 
   const finish = () => {
@@ -151,6 +167,7 @@ function setupRowReordering(row) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
     pointerId = event.pointerId;
+    pointerX = event.clientX;
     pointerY = event.clientY;
     handle.setPointerCapture?.(event.pointerId);
     document.addEventListener('pointermove', move, {passive: false});
@@ -339,7 +356,10 @@ function renderResults(data) {
 
 function drawChart(data) {
   const canvas = $('profileChart');
-  const dayTheme = document.documentElement.dataset.theme === 'day';
+  // Chart colors follow the active palette's CSS variables.
+  const css = getComputedStyle(document.documentElement);
+  const cssVar = name => css.getPropertyValue(name).trim();
+  const rgbaOf = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.max(1, Math.round(rect.width * dpr));
@@ -353,8 +373,8 @@ function drawChart(data) {
   const maxNm = data.segmentDistanceFt / 6076.12;
   ctx.font = '9px system-ui';
   ctx.lineWidth = 1;
-  ctx.strokeStyle = dayTheme ? 'rgba(6,17,26,.12)' : 'rgba(255,255,255,.09)';
-  ctx.fillStyle = dayTheme ? '#52656d' : '#81939b';
+  ctx.strokeStyle = cssVar('--line');
+  ctx.fillStyle = cssVar('--muted');
   for (let i=0;i<=4;i++) {
     const y = pad.t + ph*i/4;
     ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(w-pad.r,y); ctx.stroke();
@@ -369,8 +389,8 @@ function drawChart(data) {
   const xAt = nm => pad.l + pw*(1-nm/maxNm);
   const yAt = ft => pad.t + ph*(1-ft/maxHeight);
   const gradient = ctx.createLinearGradient(0,pad.t,0,h-pad.b);
-  gradient.addColorStop(0, dayTheme ? 'rgba(8,127,168,.14)' : 'rgba(103,216,255,.18)');
-  gradient.addColorStop(1, dayTheme ? 'rgba(8,127,168,0)' : 'rgba(103,216,255,0)');
+  gradient.addColorStop(0, rgbaOf(cssVar('--accent-2'), .16));
+  gradient.addColorStop(1, rgbaOf(cssVar('--accent-2'), 0));
   ctx.beginPath();
   for (let i=0;i<=70;i++) {
     const nm=maxNm*(1-i/70), progress=nm/maxNm, cold=data.trueDrop*progress;
@@ -385,8 +405,8 @@ function drawChart(data) {
     }
     ctx.strokeStyle=color; ctx.lineWidth=2.2; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
   }
-  const standardColor = dayTheme ? '#587000' : '#d8ff4f';
-  const coldColor = dayTheme ? '#087fa8' : '#67d8ff';
+  const standardColor = cssVar('--accent');
+  const coldColor = cssVar('--accent-2');
   path(standardColor,false,[]); path(coldColor,true,[6,4]);
   ctx.fillStyle=standardColor; ctx.textAlign='right'; ctx.fillText(`${(data.gradient*100).toFixed(1)}% / ${data.standardAngle.toFixed(2)}° standard`,w-pad.r-8,pad.t+13);
   ctx.fillStyle=coldColor; ctx.textAlign='left'; ctx.fillText(`${(data.actualGradient*100).toFixed(2)}% / ${data.actualAngle.toFixed(2)}° cold`,pad.l+8,h-pad.b-8);
@@ -505,9 +525,68 @@ $('clearHot').addEventListener('click', () => {
 $('printHotResults').addEventListener('click', () => window.print());
 
 rebuildRows(initialRows);
+// Color palettes: 10 night + 10 day. The variable values live in styles.css
+// (html[data-theme][data-palette] blocks); this table only drives the picker
+// (names + preview dots: background / accent / accent-2). Each mode remembers
+// its own palette, so day/night switching keeps both choices.
+const PALETTES = {"night": [{"id": "ember", "name": "Ember", "cn": "余烬", "dots": ["#16100b", "#ff8a2a", "#ffb03a"]}, {"id": "midnight", "name": "Midnight", "cn": "午夜", "dots": ["#0a1120", "#5ea8ff", "#7ee0d2"]}, {"id": "forest", "name": "Forest", "cn": "松林", "dots": ["#0c1710", "#4ade80", "#fbbf24"]}, {"id": "plum", "name": "Plum", "cn": "梅子", "dots": ["#180d1c", "#e879c6", "#a78bfa"]}, {"id": "ocean", "name": "Ocean", "cn": "深海", "dots": ["#06181d", "#22d3ee", "#fb7185"]}, {"id": "crimson", "name": "Crimson", "cn": "绯红", "dots": ["#1a0b0e", "#fb4d6d", "#ffb03a"]}, {"id": "indigo", "name": "Indigo", "cn": "靛蓝", "dots": ["#10101f", "#818cf8", "#f472b6"]}, {"id": "olive", "name": "Olive", "cn": "橄榄", "dots": ["#14160c", "#a3c14a", "#e0c068"]}, {"id": "slate", "name": "Slate", "cn": "石板", "dots": ["#111417", "#cbd5e1", "#f59e0b"]}, {"id": "mono", "name": "Mono", "cn": "黑白", "dots": ["#0a0a0a", "#f5f5f5", "#a3a3a3"]}], "day": [{"id": "paper", "name": "Paper", "cn": "暖纸", "dots": ["#f3ead9", "#b34e09", "#a33e1f"]}, {"id": "sky", "name": "Sky", "cn": "晴空", "dots": ["#e8f1f8", "#0369a1", "#0e7490"]}, {"id": "mint", "name": "Mint", "cn": "薄荷", "dots": ["#e6f4ec", "#047857", "#b45309"]}, {"id": "rose", "name": "Rose", "cn": "玫瑰", "dots": ["#f9e8ec", "#be123c", "#9333ea"]}, {"id": "sand", "name": "Sand", "cn": "沙丘", "dots": ["#f0e6d2", "#854d0e", "#3f6212"]}, {"id": "lavender", "name": "Lavender", "cn": "薰衣草", "dots": ["#ece8f7", "#6d28d9", "#be185d"]}, {"id": "peach", "name": "Peach", "cn": "蜜桃", "dots": ["#fdeee2", "#c2410c", "#be185d"]}, {"id": "sage", "name": "Sage", "cn": "鼠尾草", "dots": ["#e9efe4", "#3f6212", "#92400e"]}, {"id": "glacier", "name": "Glacier", "cn": "冰川", "dots": ["#e6f2f2", "#0f766e", "#1d4ed8"]}, {"id": "butter", "name": "Butter", "cn": "奶油", "dots": ["#fdf6d8", "#a16207", "#c2410c"]}]};
+const paletteDefaults = { night: 'ember', day: 'paper' };
+const paletteChoice = { night: null, day: null }; // session memory if localStorage is unavailable
+function currentMode() { return document.documentElement.dataset.theme === 'day' ? 'day' : 'night'; }
+function savedPalette(mode) {
+  if (paletteChoice[mode]) return paletteChoice[mode];
+  try { return localStorage.getItem('cold-altitude-palette-' + mode) || paletteDefaults[mode]; }
+  catch { return paletteDefaults[mode]; }
+}
+function syncThemeColor() {
+  const navy = getComputedStyle(document.documentElement).getPropertyValue('--navy').trim();
+  if (navy) $('themeColor').content = navy;
+}
+function renderPaletteGrid() {
+  const mode = currentMode();
+  const current = document.documentElement.dataset.palette || paletteDefaults[mode];
+  $('palettePanelTitle').textContent = mode === 'day' ? 'Day palettes' : 'Night palettes';
+  $('paletteGrid').innerHTML = PALETTES[mode].map(p => `
+    <button type="button" class="palette-item${p.id === current ? ' is-active' : ''}" data-palette-id="${p.id}" role="menuitemradio" aria-checked="${p.id === current}">
+      <span class="palette-dots">${p.dots.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+      <span class="palette-name">${p.name} <small>${p.cn}</small></span>
+    </button>`).join('');
+}
+function applyPalette(id) {
+  const mode = currentMode();
+  paletteChoice[mode] = id;
+  document.documentElement.dataset.palette = id;
+  try { localStorage.setItem('cold-altitude-palette-' + mode, id); } catch {}
+  syncThemeColor();
+  renderPaletteGrid();
+  if (lastResults) requestAnimationFrame(() => drawChart(lastResults));
+}
+const palettePanel = $('palettePanel');
+function setPalettePanelOpen(open) {
+  palettePanel.hidden = !open;
+  $('paletteToggle').setAttribute('aria-expanded', String(open));
+  if (open) renderPaletteGrid();
+}
+$('paletteToggle').addEventListener('click', event => {
+  event.stopPropagation();
+  setPalettePanelOpen(palettePanel.hidden);
+});
+palettePanel.addEventListener('click', event => {
+  const item = event.target.closest('[data-palette-id]');
+  if (!item) return;
+  applyPalette(item.dataset.paletteId);
+  setPalettePanelOpen(false);
+});
+document.addEventListener('click', event => {
+  if (!palettePanel.hidden && !palettePanel.contains(event.target)) setPalettePanelOpen(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !palettePanel.hidden) setPalettePanelOpen(false);
+});
 $('themeToggle').addEventListener('click', () => {
   const nextTheme = document.documentElement.dataset.theme === 'night' ? 'day' : 'night';
   document.documentElement.dataset.theme = nextTheme;
+  document.documentElement.dataset.palette = savedPalette(nextTheme);
   try { localStorage.setItem('cold-altitude-theme', nextTheme); } catch {}
   syncThemeControl();
   if (lastResults) requestAnimationFrame(() => drawChart(lastResults));
@@ -548,7 +627,7 @@ function syncThemeControl() {
   button.querySelector('.theme-label').textContent = isNight ? 'Day' : 'Night';
   button.setAttribute('aria-label', `Switch to ${isNight ? 'day' : 'night'} theme`);
   button.setAttribute('aria-pressed', String(isNight));
-  $('themeColor').content = isNight ? '#07141e' : '#edf1ef';
+  syncThemeColor();
 }
 syncThemeControl();
 $('addRow').addEventListener('click', () => addAltitudeRow('', ''));

@@ -1,6 +1,6 @@
 # Temperature & Descent Calculator — 温度与下降计算器
 
-**Version 1.3.3 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
+**Version 1.3.4 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
 
 > [!CAUTION]
 > This is a planning and educational tool, not approved navigation equipment. Always follow the current procedure, applicable authority guidance, aircraft and operator limitations, chart notes, and ATC instructions. Independently verify every operational value before use.
@@ -56,6 +56,7 @@ The app has two modes, switched at the top of the page: **Cold correction** (低
 - 手机上不再是上下分屏：整个页面按正常顺序向下滚动，第 1、2 节（条件与程序高度）完整显示在上部，第 3 节结果在下方，滚动页面即可看到，无需在输入面板内上下滚动。
 - v1.3.2 内部优化（无功能变化）：Cold 与 Hot 共用同一套大气/TAS/地速计算（`aeroConditions`），风速校验与风向短语也只写一份；手机样式不再在真机与模拟器里各抄一遍，统一挂在 `html.phone-layout` 上；窗口缩放重绘经 `requestAnimationFrame` 节流，分屏拖动不再反复重排。所有算例输出与之前逐项核对一致。
 - v1.3.3 修复 iOS Safari 表单恢复串值：所有输入框都带唯一 `name` 和 `autocomplete="off"`（程序高度行每行固定名字），页面重载后 Safari 按名字恢复，不再把程序高度塞进 Hot 页的字段。顺带：点已有值的输入框会自动全选，直接打字即可覆盖，不用先删。
+- v1.3.4 手机版式与配色：程序高度在手机上改成两条一行（四列），名称框缩到刚好显示最长的 "Step-down Fix"，整段高度减半；拖动排序适配两列网格。配色换成暖色系——深棕黑底、奶油字、余烬橙主色配琥珀辅色（日间为暖纸色），必填黄框保持不变以免和主色混淆。另加调色盘：白天/夜晚各 10 套配色方案（顶栏调色盘图标点开切换），两边各自记住选择，图表颜色跟随方案。
 
 ### 本地运行
 
@@ -112,6 +113,7 @@ Worked example (the app's built-in example): OAT 35°C, elevation 5,000 ft, IAS 
 - On phones the page is no longer a split screen. It flows as one document: Sections 1 and 2 (conditions and procedure altitudes) show in full at the top, and Section 3 (results) sits below them — scroll the page down to see it, with no scrolling inside the input panel.
 - v1.3.2 is an internal cleanup (no behavior change): Cold and Hot now share one atmosphere/TAS/groundspeed calculation (`aeroConditions`), and the wind validation and wind phrase are written once; the phone styles are no longer copied separately for a real phone and the simulator — they hang off `html.phone-layout`; and resize redraws are throttled through `requestAnimationFrame`, so dragging a split screen no longer forces repeated reflows. Every worked example was checked against the previous outputs.
 - v1.3.3 fixes iOS Safari form-restoration mix-ups: every input now carries a unique `name` and `autocomplete="off"` (each procedure-altitude row keeps stable names), so after a page reload Safari restores values by name instead of stuffing procedure altitudes into the Hot page's fields. Also, tapping a filled field now selects its whole value, so typing replaces it without deleting first.
+- v1.3.4 phone layout and palette: procedure altitudes now sit two entries per line on phones (four columns), with the label box shrunk to fit the longest label ("Step-down Fix"), halving the section height; drag-to-reorder follows the two-column grid. The palette goes warm — deep brown-black, cream text, ember-orange accent with amber secondary (warm paper by day); the golden required-field rings stay as they were so they never read as the accent. Plus a palette picker: 10 day and 10 night color schemes behind the topbar palette icon, each mode remembering its own choice, chart colors following the scheme.
 
 ### Run locally
 
