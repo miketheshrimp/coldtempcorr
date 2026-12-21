@@ -220,11 +220,220 @@ function windPhraseFor(headwind) {
 }
 // Wind angle/speed range checks, shared by both pages (the pages only differ
 // in how they show the message). Returns the message, or null when valid.
-function windRangeError(windAngle, windSpeed, headwind) {
+// windSpeed/headwind are canonical knots; speedLimitKt/message follow the
+// displayed wind unit (103 m/s is 200.2 kt, so the m/s limit is not 200).
+function windRangeError(windAngle, windSpeed, headwind, speedLimitKt = 200, speedMessage = 'Enter a wind speed between 0 and 200 knots.') {
   if (!Number.isFinite(windAngle) || windAngle < 0 || windAngle > 180) return 'Enter a wind angle between 0° and 180°.';
-  if (!Number.isFinite(windSpeed) || windSpeed < 0 || windSpeed > 200) return 'Enter a wind speed between 0 and 200 knots.';
-  if (!Number.isFinite(headwind) || headwind < -200 || headwind > 200) return 'The calculated headwind component is out of range — check wind angle and speed.';
+  if (!Number.isFinite(windSpeed) || windSpeed < 0 || windSpeed > speedLimitKt) return speedMessage;
+  if (!Number.isFinite(headwind) || headwind < -speedLimitKt || headwind > speedLimitKt) return 'The calculated headwind component is out of range — check wind angle and speed.';
   return null;
+}
+
+/* ---- Unit switches: wind m/s↔kt, QNH hPa↔inHg, temperature °C↔°F ----
+   One shared state per quantity: every field of that kind carries a small
+   unit button, tapping any of them flips all of them together. Defaults are
+   m/s, hPa, °C; the choice persists in localStorage like the palette.
+   The calculation itself never changes: each unit field keeps a canonical
+   value (knots / hPa / °C, full precision) in dataset.canonical, and the
+   box only shows that value converted and rounded for display. Typing
+   updates the canonical value from what was typed; flipping the unit only
+   re-renders the display, so toggling back and forth cannot drift, and the
+   worked examples give identical results in either unit (10 kt shows as
+   5 m/s but still calculates as 10 kt until the user actually edits it).
+   Integer rule: every input is whole numbers except the glide slope angle
+   (one decimal) and QNH in inHg (two decimals — whole inHg would be
+   useless). A typed decimal is rounded half-away-from-zero on blur and
+   again at calculate time, never mid-typing. */
+const KT_TO_MS = 0.514444;
+const INHG_TO_HPA = 33.8639;
+const UNIT_TYPES = {
+  wind: { options: ['ms', 'kt'], labels: { ms: 'm/s', kt: 'kt' }, fields: ['coldWindSpeed', 'hotWindSpeed'] },
+  qnh: { options: ['hpa', 'inhg'], labels: { hpa: 'hPa', inhg: 'inHg' }, fields: ['coldQnh', 'hotQnh'] },
+  temp: { options: ['c', 'f'], labels: { c: '°C', f: '°F' }, fields: ['temperature', 'hotTemperature'] }
+};
+const FIELD_UNIT_TYPE = {};
+for (const [type, def] of Object.entries(UNIT_TYPES)) def.fields.forEach(id => { FIELD_UNIT_TYPE[id] = type; });
+const units = {};
+for (const [type, def] of Object.entries(UNIT_TYPES)) {
+  let saved = null;
+  try { saved = localStorage.getItem('cold-altitude-unit-' + type); } catch {}
+  units[type] = def.options.includes(saved) ? saved : def.options[0];
+}
+function roundHalfAway(value, decimals = 0) {
+  const factor = 10 ** decimals;
+  return Math.sign(value) * Math.round(Math.abs(value) * factor) / factor;
+}
+function unitDecimals(type) { return type === 'qnh' && units.qnh === 'inhg' ? 2 : 0; }
+function canonicalToDisplay(type, canonical) {
+  if (type === 'wind') return units.wind === 'ms' ? canonical * KT_TO_MS : canonical;
+  if (type === 'qnh') return units.qnh === 'inhg' ? canonical / INHG_TO_HPA : canonical;
+  return units.temp === 'f' ? canonical * 9 / 5 + 32 : canonical;
+}
+function displayToCanonical(type, display) {
+  if (type === 'wind') return units.wind === 'ms' ? display / KT_TO_MS : display;
+  if (type === 'qnh') return units.qnh === 'inhg' ? display * INHG_TO_HPA : display;
+  return units.temp === 'f' ? (display - 32) * 5 / 9 : display;
+}
+// The Hot OAT box holds a magnitude; the +/− button carries the sign of the
+// number as displayed (so −10°C shows as +14 in °F mode). Everywhere else
+// the display value is signed as typed.
+function parseDisplayValue(id) {
+  const raw = $(id).value.trim();
+  if (raw === '' || raw === '-') return NaN;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return NaN;
+  return id === 'hotTemperature' ? (hotTempNegative ? -1 : 1) * Math.abs(value) : value;
+}
+function getCanonical(id) {
+  const stored = $(id).dataset.canonical;
+  if (stored !== undefined && stored !== '') return Number(stored);
+  const display = parseDisplayValue(id);
+  return Number.isFinite(display) ? displayToCanonical(FIELD_UNIT_TYPE[id], display) : NaN;
+}
+function renderUnitField(id) {
+  const el = $(id);
+  const stored = el.dataset.canonical;
+  if (stored === undefined || stored === '') { el.value = ''; return; }
+  const display = canonicalToDisplay(FIELD_UNIT_TYPE[id], Number(stored));
+  if (id === 'hotTemperature') {
+    hotTempNegative = display < 0;
+    syncHotTempSign();
+    el.value = String(roundHalfAway(Math.abs(display)));
+  } else {
+    el.value = String(roundHalfAway(display, unitDecimals(FIELD_UNIT_TYPE[id])));
+  }
+}
+function setCanonical(id, canonical) {
+  const el = $(id);
+  el.dataset.canonical = canonical === null || canonical === undefined || !Number.isFinite(canonical) ? '' : String(canonical);
+  if (id === 'hotTemperature' && el.dataset.canonical === '') { hotTempNegative = false; syncHotTempSign(); }
+  renderUnitField(id);
+}
+function syncCanonicalFromDisplay(id) {
+  const display = parseDisplayValue(id);
+  $(id).dataset.canonical = Number.isFinite(display) ? String(displayToCanonical(FIELD_UNIT_TYPE[id], display)) : '';
+}
+// Round a typed decimal to the field's precision. Only when rounding
+// actually changes the value does the canonical value follow the rounded
+// display — a display that was rendered from the canonical value (5 m/s
+// for 10 kt) must not overwrite it with the rounded conversion.
+function normalizeUnitField(id) {
+  const el = $(id);
+  const display = parseDisplayValue(id);
+  if (!Number.isFinite(display)) return;
+  const decimals = unitDecimals(FIELD_UNIT_TYPE[id]);
+  const rounded = roundHalfAway(display, decimals);
+  if (rounded !== display) {
+    el.dataset.canonical = String(displayToCanonical(FIELD_UNIT_TYPE[id], rounded));
+    renderUnitField(id);
+  } else if (el.value.trim() !== String(id === 'hotTemperature' ? Math.abs(rounded) : rounded)) {
+    renderUnitField(id); // tidy formatting only ("10.0" -> "10"), canonical untouched
+  }
+}
+const INTEGER_FIELDS = ['elevation', 'coldIas', 'coldWindAngle', 'hotElevation', 'hotIas', 'hotWindAngle'];
+function normalizePlainField(el, decimals = 0) {
+  const raw = el.value.trim();
+  if (raw === '' || raw === '-') return;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return;
+  el.value = String(roundHalfAway(value, decimals));
+}
+function normalizeAllInputs() {
+  for (const id of Object.keys(FIELD_UNIT_TYPE)) normalizeUnitField(id);
+  for (const id of INTEGER_FIELDS) normalizePlainField($(id));
+  normalizePlainField($('hotAngle'), 1);
+  rowsEl.querySelectorAll('.altitude-input').forEach(el => normalizePlainField(el));
+}
+function applyUnitType(type) {
+  const def = UNIT_TYPES[type];
+  const other = def.options.find(option => option !== units[type]);
+  document.querySelectorAll(`.unit-toggle[data-unit="${type}"]`).forEach(button => {
+    button.textContent = def.labels[units[type]];
+    button.setAttribute('aria-label', `${type === 'wind' ? 'Wind speed' : type === 'qnh' ? 'QNH' : 'Temperature'} unit ${def.labels[units[type]]} — switch to ${def.labels[other]}`);
+  });
+  for (const id of def.fields) {
+    const el = $(id);
+    if (type === 'wind') { el.min = '0'; el.max = units.wind === 'ms' ? '103' : '200'; el.step = '1'; }
+    if (type === 'qnh') {
+      if (units.qnh === 'inhg') { el.min = '26.58'; el.max = '32.48'; el.step = '0.01'; }
+      else { el.min = '900'; el.max = '1100'; el.step = '1'; }
+    }
+    if (type === 'temp' && id === 'temperature') {
+      if (units.temp === 'f') { el.min = '-58'; el.max = '32'; } else { el.min = '-50'; el.max = '0'; }
+      el.step = '1';
+    }
+    if (type === 'temp' && id === 'hotTemperature') { el.min = '0'; el.max = units.temp === 'f' ? '122' : '50'; el.step = '1'; }
+    renderUnitField(id);
+  }
+  if (type === 'temp') {
+    $('tempHint').textContent = units.temp === 'f'
+      ? 'Type −58–32°F; above 32 the minus sign is added automatically'
+      : 'Type 0–50; the minus sign is added automatically';
+  }
+}
+function toggleUnit(type) {
+  const def = UNIT_TYPES[type];
+  units[type] = def.options.find(option => option !== units[type]);
+  try { localStorage.setItem('cold-altitude-unit-' + type, units[type]); } catch {}
+  applyUnitType(type);
+}
+// Cold temperature auto-negate, unit-aware: in °C any positive entry is a
+// magnitude below zero (type 3, get −3). In °F the valid cold range runs
+// to +32, so only an entry above 32 is treated as a magnitude (type 40,
+// get −40°F); 20 stays 20°F.
+function coldTempAutoNegate() {
+  const el = $('temperature');
+  const raw = el.value.trim();
+  if (!raw || raw === '-') return;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return;
+  const threshold = units.temp === 'f' ? 32 : 0;
+  if (value > threshold) el.value = String(-value);
+}
+function initUnitSystem() {
+  for (const id of Object.keys(FIELD_UNIT_TYPE)) {
+    const el = $(id);
+    // Initial HTML values are canonical (QNH 1013 hPa); a value iOS
+    // restored from a previous session is in the displayed unit. A QNH
+    // above 100 can only be hPa, so that one case is read as canonical.
+    const display = parseDisplayValue(id);
+    if (Number.isFinite(display)) {
+      const canonical = FIELD_UNIT_TYPE[id] === 'qnh' && units.qnh === 'inhg' && display > 100
+        ? display
+        : displayToCanonical(FIELD_UNIT_TYPE[id], display);
+      el.dataset.canonical = String(canonical);
+    } else {
+      el.dataset.canonical = '';
+    }
+    el.addEventListener('input', () => {
+      if (id === 'temperature') coldTempAutoNegate();
+      syncCanonicalFromDisplay(id);
+    });
+  }
+  for (const type of Object.keys(UNIT_TYPES)) applyUnitType(type);
+  document.querySelectorAll('.unit-toggle').forEach(button => {
+    button.addEventListener('click', () => toggleUnit(button.dataset.unit));
+  });
+  // Integer rounding on blur (focusout bubbles, so altitude rows added
+  // later are covered too); calculate() re-runs it for un-blurred edits.
+  document.addEventListener('focusout', event => {
+    const el = event.target;
+    if (!(el instanceof HTMLInputElement)) return;
+    if (FIELD_UNIT_TYPE[el.id]) normalizeUnitField(el.id);
+    else if (INTEGER_FIELDS.includes(el.id) || el.classList.contains('altitude-input')) normalizePlainField(el);
+    else if (el.id === 'hotAngle') normalizePlainField(el, 1);
+  });
+  // iOS may restore field values after this script ran; pick up any unit
+  // field that gained a value while its canonical slot is still empty.
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) return;
+    for (const id of Object.keys(FIELD_UNIT_TYPE)) {
+      if ($(id).dataset.canonical === '' && $(id).value.trim() !== '') {
+        syncCanonicalFromDisplay(id);
+        renderUnitField(id);
+      }
+    }
+  });
 }
 
 function bracket(value, points) {
@@ -262,6 +471,7 @@ function displayPointLabel(label) {
 
 function calculate() {
   clearValidation();
+  normalizeAllInputs();
   const tempValue = $('temperature').value.trim();
   const elevationValue = $('elevation').value.trim();
   const qnhValue = $('coldQnh').value.trim();
@@ -269,12 +479,12 @@ function calculate() {
   const windAngleValue = $('coldWindAngle').value.trim();
   const windSpeedValue = $('coldWindSpeed').value.trim();
   const angleValue = $('coldAngle').value.trim();
-  const temp = Number(tempValue);
+  const temp = getCanonical('temperature');
   const elevation = Number(elevationValue);
-  const qnh = Number(qnhValue);
+  const qnh = getCanonical('coldQnh');
   const ias = Number(iasValue);
   const windAngle = Number(windAngleValue);
-  const windSpeed = Number(windSpeedValue);
+  const windSpeed = getCanonical('coldWindSpeed');
   const headwind = headwindFromWind(windSpeed, windAngle);
   const angleDeg = Number(angleValue);
   const rows = [...rowsEl.querySelectorAll('.altitude-row')]
@@ -294,11 +504,13 @@ function calculate() {
   if (windAngleValue === '') return showValidation('Enter the wind angle to the runway (0° = headwind, 90° = crosswind, 180° = tailwind).');
   if (windSpeedValue === '') return showValidation('Enter the wind speed (0 if calm).');
   if (!angleValue) return showValidation('Select the glide slope angle.');
-  if (!Number.isFinite(temp) || temp > 0 || temp < -50) return showValidation('Airport temperature must be between 0°C and −50°C.');
+  if (!Number.isFinite(temp) || temp > 0 || temp < -50) return showValidation(units.temp === 'f' ? 'Airport temperature must be between 32°F and −58°F.' : 'Airport temperature must be between 0°C and −50°C.');
   if (!Number.isFinite(elevation) || elevation < -1500 || elevation > 15000) return showValidation('Enter a valid airport elevation between −1,500 and 15,000 ft MSL.');
-  if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showValidation('Enter a QNH between 900 and 1,100 hPa.');
+  if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showValidation(units.qnh === 'inhg' ? 'Enter a QNH between 26.58 and 32.48 inHg.' : 'Enter a QNH between 900 and 1,100 hPa.');
   if (!Number.isFinite(ias) || ias <= 0 || ias > 600) return showValidation('Enter an IAS between 1 and 600 knots.');
-  const windErr = windRangeError(windAngle, windSpeed, headwind);
+  const windErr = units.wind === 'ms'
+    ? windRangeError(windAngle, windSpeed, headwind, 103 / KT_TO_MS, 'Enter a wind speed between 0 and 103 m/s.')
+    : windRangeError(windAngle, windSpeed, headwind);
   if (windErr) return showValidation(windErr);
   if (!Number.isFinite(angleDeg) || angleDeg < 2.8 || angleDeg > 3.5) return showValidation('Select a glide slope angle between 2.8° and 3.5°.');
   if (!rows.length) return showValidation('Switch on at least one altitude entry. Active FAF and DA/MDA rows are required for the final-segment analysis.');
@@ -351,8 +563,8 @@ function renderResults(data) {
   $('samePathIndicatedVs').textContent = `${Math.round(data.samePathIndicatedVs)} fpm indicated`;
   $('resultsBody').innerHTML = data.computed.map(r => `<tr><td>${escapeHtml(displayPointLabel(r.label))}</td><td>${formatFt(r.altitude)}</td><td>+${Math.round(r.correction)} ft</td><td><strong>${formatCorrectedAltitude(r)}</strong></td></tr>`).join('');
   const extrapolated = data.computed.some(r => r.height > 5000);
-  $('methodNote').innerHTML = `<strong>Calculation note:</strong> Switched-off rows are excluded entirely from validation, calculations, output, and FAF–DA/MDA analysis. Values are interpolated from the FAA/ICAO table and shown to the nearest foot. ${extrapolated ? 'One or more points exceed 5,000 ft AAE; those values use a linear extension of the final table interval, which the FAA permits as an optional extrapolation method. ' : ''}Groundspeed is derived, not entered: TAS ${Math.round(data.tas)} kt is IAS ${Math.round(data.ias)} kt corrected for density ratio at the airport (station pressure from QNH ${Math.round(data.qnh)} hPa and elevation, and OAT ${data.temp}°C), then GS ${Math.round(data.groundspeed)} kt = TAS − ${data.windPhrase}. The headwind component is calculated from the entered wind (${Math.round(data.windSpeed)} kt at ${Math.round(data.windAngle)}° to the runway: headwind = speed × cos(angle)). The nominal profile uses the selected ${data.angleDeg.toFixed(1)}° glide slope angle (${(data.gradient * 100).toFixed(2)}% gradient). The VSI estimate uses a table-derived average FAF–DA/MDA layer factor of ${data.layerScale.toFixed(4)}. Exact aircraft indication can differ because of the real temperature/virtual-temperature profile, static-system and ADC calibration, instrument lag, and local pressure structure. Operational guidance always takes precedence.`;
-  $('chartNarrative').textContent = `From FAF to DA/MDA at ${data.temp} degrees Celsius, the cold true descent gradient is ${(data.actualGradient*100).toFixed(2)} percent or ${data.actualAngle.toFixed(2)} degrees. At IAS ${Math.round(data.ias)} knots, TAS ${Math.round(data.tas)} knots, ${data.windPhrase} (groundspeed ${Math.round(data.groundspeed)} knots) on a ${data.angleDeg.toFixed(1)} degree glide slope, standard vertical speed is ${Math.round(data.standardVs)} feet per minute, cold geometric vertical speed is ${Math.round(data.actualVs)} feet per minute, and the pressure-derived cockpit VSI indication is ${Math.round(data.indicatedVs)} feet per minute.`;
+  $('methodNote').innerHTML = `<strong>Calculation note:</strong> Switched-off rows are excluded entirely from validation, calculations, output, and FAF–DA/MDA analysis. Values are interpolated from the FAA/ICAO table and shown to the nearest foot. ${extrapolated ? 'One or more points exceed 5,000 ft AAE; those values use a linear extension of the final table interval, which the FAA permits as an optional extrapolation method. ' : ''}Groundspeed is derived, not entered: TAS ${Math.round(data.tas)} kt is IAS ${Math.round(data.ias)} kt corrected for density ratio at the airport (station pressure from QNH ${Math.round(data.qnh)} hPa and elevation, and OAT ${Math.round(data.temp)}°C), then GS ${Math.round(data.groundspeed)} kt = TAS − ${data.windPhrase}. The headwind component is calculated from the entered wind (${Math.round(data.windSpeed)} kt at ${Math.round(data.windAngle)}° to the runway: headwind = speed × cos(angle)). The nominal profile uses the selected ${data.angleDeg.toFixed(1)}° glide slope angle (${(data.gradient * 100).toFixed(2)}% gradient). The VSI estimate uses a table-derived average FAF–DA/MDA layer factor of ${data.layerScale.toFixed(4)}. Exact aircraft indication can differ because of the real temperature/virtual-temperature profile, static-system and ADC calibration, instrument lag, and local pressure structure. Operational guidance always takes precedence.`;
+  $('chartNarrative').textContent = `From FAF to DA/MDA at ${Math.round(data.temp)} degrees Celsius, the cold true descent gradient is ${(data.actualGradient*100).toFixed(2)} percent or ${data.actualAngle.toFixed(2)} degrees. At IAS ${Math.round(data.ias)} knots, TAS ${Math.round(data.tas)} knots, ${data.windPhrase} (groundspeed ${Math.round(data.groundspeed)} knots) on a ${data.angleDeg.toFixed(1)} degree glide slope, standard vertical speed is ${Math.round(data.standardVs)} feet per minute, cold geometric vertical speed is ${Math.round(data.actualVs)} feet per minute, and the pressure-derived cockpit VSI indication is ${Math.round(data.indicatedVs)} feet per minute.`;
   requestAnimationFrame(() => drawChart(data));
   if (window.innerWidth >= 641 && window.innerWidth < 1000) $('results').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
@@ -441,9 +653,10 @@ function clearHotValidation() { $('hotValidation').hidden = true; }
 // there is no headwind toggle any more.
 let hotTempNegative = false;
 function syncHotTempSign() { const b = $('hotTempSign'); b.textContent = hotTempNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(hotTempNegative)); }
-$('hotTempSign').addEventListener('click', () => { hotTempNegative = !hotTempNegative; syncHotTempSign(); });
+$('hotTempSign').addEventListener('click', () => { hotTempNegative = !hotTempNegative; syncHotTempSign(); syncCanonicalFromDisplay('hotTemperature'); });
 function calculateHot() {
   clearHotValidation();
+  normalizeAllInputs();
   const oatValue = $('hotTemperature').value.trim();
   const elevValue = $('hotElevation').value.trim();
   const qnhValue = $('hotQnh').value.trim();
@@ -451,12 +664,12 @@ function calculateHot() {
   const windAngleValue = $('hotWindAngle').value.trim();
   const windSpeedValue = $('hotWindSpeed').value.trim();
   const angleValue = $('hotAngle').value.trim();
-  const oat = (hotTempNegative ? -1 : 1) * Number(oatValue);
+  const oat = getCanonical('hotTemperature');
   const elevation = Number(elevValue);
-  const qnh = Number(qnhValue);
+  const qnh = getCanonical('hotQnh');
   const ias = Number(iasValue);
   const windAngle = Number(windAngleValue);
-  const windSpeed = Number(windSpeedValue);
+  const windSpeed = getCanonical('hotWindSpeed');
   const headwind = headwindFromWind(windSpeed, windAngle);
   const angleDeg = Number(angleValue);
   if (!oatValue) return showHotValidation('Enter the outside air temperature.');
@@ -466,11 +679,13 @@ function calculateHot() {
   if (windAngleValue === '') return showHotValidation('Enter the wind angle to the runway (0° = headwind, 90° = crosswind, 180° = tailwind).');
   if (windSpeedValue === '') return showHotValidation('Enter the wind speed (0 if calm).');
   if (!angleValue) return showHotValidation('Enter the glide slope angle.');
-  if (!Number.isFinite(oat) || oat < -50 || oat > 50) return showHotValidation('OAT must be between −50°C and 50°C for this page (tap +/− for a below-zero OAT).');
+  if (!Number.isFinite(oat) || oat < -50 || oat > 50) return showHotValidation(units.temp === 'f' ? 'OAT must be between −58°F and 122°F for this page (tap +/− for a below-zero OAT).' : 'OAT must be between −50°C and 50°C for this page (tap +/− for a below-zero OAT).');
   if (!Number.isFinite(elevation) || elevation < -1500 || elevation > 15000) return showHotValidation('Enter a valid airport elevation between −1,500 and 15,000 ft MSL.');
-  if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showHotValidation('Enter a QNH between 900 and 1,100 hPa.');
+  if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showHotValidation(units.qnh === 'inhg' ? 'Enter a QNH between 26.58 and 32.48 inHg.' : 'Enter a QNH between 900 and 1,100 hPa.');
   if (!Number.isFinite(ias) || ias <= 0 || ias > 600) return showHotValidation('Enter an IAS between 1 and 600 knots.');
-  const windErr = windRangeError(windAngle, windSpeed, headwind);
+  const windErr = units.wind === 'ms'
+    ? windRangeError(windAngle, windSpeed, headwind, 103 / KT_TO_MS, 'Enter a wind speed between 0 and 103 m/s.')
+    : windRangeError(windAngle, windSpeed, headwind);
   if (windErr) return showHotValidation(windErr);
   if (!Number.isFinite(angleDeg) || angleDeg < 0.5 || angleDeg > 6) return showHotValidation('Enter a glide slope angle between 0.5° and 6°.');
   // Groundspeed, calculated (not entered): IAS -> TAS -> GS, shared model
@@ -511,22 +726,24 @@ function calculateHot() {
   const diff = Math.round(fmcIndicatedVs - geoIndicatedVs);
   $('hotDifference').textContent = `${Math.abs(diff)} fpm apart`;
   $('hotDifferenceNote').textContent = diff >= 0
-    ? `At ${oat}°C, ${Math.round(elevation).toLocaleString()} ft elevation, IAS ${Math.round(ias)} kt and ${windPhrase} (GS ${Math.round(groundspeed)} kt), the FMC baro path shows ${Math.round(fmcIndicatedVs)} fpm indicated, ${Math.abs(diff)} fpm higher than the ${Math.round(geoIndicatedVs)} fpm you would see flying a true geometrical ${angleDeg.toFixed(1)}° path. Following the FMC path, your true descent is ${Math.round(fmcTrueVs)} fpm at a true angle of ${fmcAngle.toFixed(2)}°, steeper than ${angleDeg.toFixed(1)}°.`
-    : `At ${oat}°C, ${Math.round(elevation).toLocaleString()} ft elevation, IAS ${Math.round(ias)} kt and ${windPhrase} (GS ${Math.round(groundspeed)} kt), the FMC baro path shows ${Math.round(fmcIndicatedVs)} fpm indicated, ${Math.abs(diff)} fpm lower than the ${Math.round(geoIndicatedVs)} fpm you would see flying a true geometrical ${angleDeg.toFixed(1)}° path.`;
-  $('hotMethodNote').innerHTML = `<strong>Calculation note:</strong> ISA temperature at ${Math.round(elevation).toLocaleString()} ft is ${isaAtAirport.toFixed(1)}°C, so the temperature ratio is ${(ratio).toFixed(4)} at ${oat}°C vs that ISA temperature. TAS ${Math.round(tas)} kt is IAS ${Math.round(ias)} kt corrected for density ratio ${sigma.toFixed(4)} at the airport (station pressure ratio ${pressureRatio.toFixed(4)} from QNH ${Math.round(qnh)} hPa and elevation); groundspeed is TAS minus headwind component. The headwind component is calculated from the entered wind (${Math.round(windSpeed)} kt at ${Math.round(windAngle)}° to the runway: headwind = speed × cos(angle)). Geometrical path: indicated = nominal / ratio. FMC path without baro-VNAV: indicated = nominal, because the FMC path is at the entered angle in barometric altitude; its true rate is nominal × ratio. This is an estimate: TAS ignores compressibility and instrument/position error, and the VSI indication depends on the real temperature profile through the layer, static-system and ADC calibration, and instrument lag. No altitude correction is applied on this page — in hot air true altitude is higher than indicated, so obstacle clearance is not reduced by temperature. Operational guidance, chart notes, and ATC instructions always take precedence.`;
+    ? `At ${Math.round(oat)}°C, ${Math.round(elevation).toLocaleString()} ft elevation, IAS ${Math.round(ias)} kt and ${windPhrase} (GS ${Math.round(groundspeed)} kt), the FMC baro path shows ${Math.round(fmcIndicatedVs)} fpm indicated, ${Math.abs(diff)} fpm higher than the ${Math.round(geoIndicatedVs)} fpm you would see flying a true geometrical ${angleDeg.toFixed(1)}° path. Following the FMC path, your true descent is ${Math.round(fmcTrueVs)} fpm at a true angle of ${fmcAngle.toFixed(2)}°, steeper than ${angleDeg.toFixed(1)}°.`
+    : `At ${Math.round(oat)}°C, ${Math.round(elevation).toLocaleString()} ft elevation, IAS ${Math.round(ias)} kt and ${windPhrase} (GS ${Math.round(groundspeed)} kt), the FMC baro path shows ${Math.round(fmcIndicatedVs)} fpm indicated, ${Math.abs(diff)} fpm lower than the ${Math.round(geoIndicatedVs)} fpm you would see flying a true geometrical ${angleDeg.toFixed(1)}° path.`;
+  $('hotMethodNote').innerHTML = `<strong>Calculation note:</strong> ISA temperature at ${Math.round(elevation).toLocaleString()} ft is ${isaAtAirport.toFixed(1)}°C, so the temperature ratio is ${(ratio).toFixed(4)} at ${Math.round(oat)}°C vs that ISA temperature. TAS ${Math.round(tas)} kt is IAS ${Math.round(ias)} kt corrected for density ratio ${sigma.toFixed(4)} at the airport (station pressure ratio ${pressureRatio.toFixed(4)} from QNH ${Math.round(qnh)} hPa and elevation); groundspeed is TAS minus headwind component. The headwind component is calculated from the entered wind (${Math.round(windSpeed)} kt at ${Math.round(windAngle)}° to the runway: headwind = speed × cos(angle)). Geometrical path: indicated = nominal / ratio. FMC path without baro-VNAV: indicated = nominal, because the FMC path is at the entered angle in barometric altitude; its true rate is nominal × ratio. This is an estimate: TAS ignores compressibility and instrument/position error, and the VSI indication depends on the real temperature profile through the layer, static-system and ADC calibration, and instrument lag. No altitude correction is applied on this page — in hot air true altitude is higher than indicated, so obstacle clearance is not reduced by temperature. Operational guidance, chart notes, and ATC instructions always take precedence.`;
 }
 $('modeCold').addEventListener('click', () => setMode('cold'));
 $('modeHot').addEventListener('click', () => setMode('hot'));
 $('calculateHot').addEventListener('click', calculateHot);
-$('loadHotExample').addEventListener('click', () => { $('hotTemperature').value = 35; $('hotElevation').value = 5000; $('hotQnh').value = 1013; $('hotIas').value = 140; $('hotWindAngle').value = 0; $('hotWindSpeed').value = 10; $('hotAngle').value = 3; hotTempNegative = false; syncHotTempSign(); clearHotValidation(); });
+// Example/reset values are canonical (35°C, 1013 hPa, 10 kt); setCanonical
+// renders them in whichever unit is currently displayed.
+$('loadHotExample').addEventListener('click', () => { setCanonical('hotTemperature', 35); $('hotElevation').value = 5000; setCanonical('hotQnh', 1013); $('hotIas').value = 140; $('hotWindAngle').value = 0; setCanonical('hotWindSpeed', 10); $('hotAngle').value = 3; clearHotValidation(); });
 $('clearHot').addEventListener('click', () => {
-  $('hotTemperature').value = ''; $('hotElevation').value = ''; $('hotQnh').value = 1013;
-  $('hotIas').value = ''; $('hotWindAngle').value = ''; $('hotWindSpeed').value = ''; $('hotAngle').value = 3;
-  hotTempNegative = false; syncHotTempSign();
+  setCanonical('hotTemperature', null); $('hotElevation').value = ''; setCanonical('hotQnh', 1013);
+  $('hotIas').value = ''; $('hotWindAngle').value = ''; setCanonical('hotWindSpeed', null); $('hotAngle').value = 3;
   clearHotValidation(); $('hotEmptyState').hidden = false; $('hotResults').hidden = true;
 });
 $('printHotResults').addEventListener('click', () => window.print());
 
+initUnitSystem();
 rebuildRows(initialRows);
 // Color palettes: 15 night + 15 day (incl. Chrome/Facebook/X/Instagram/YouTube schemes). The variable values live in styles.css
 // (html[data-theme][data-palette] blocks); this table only drives the picker
@@ -642,12 +859,7 @@ $('addRow').addEventListener('click', () => {
   addAltitudeRow(`Fix ${n}`, '', false, true);
 });
 $('calculate').addEventListener('click', calculate);
-$('temperature').addEventListener('input', event => {
-  const raw = event.currentTarget.value.trim();
-  if (!raw || raw === '-') return;
-  const value = Number(raw);
-  if (Number.isFinite(value) && value > 0) event.currentTarget.value = String(-value);
-});
+// Cold-temperature auto-negate lives in initUnitSystem (unit-aware).
 // Tapping a filled field selects its whole value, so typing replaces it
 // instead of appending — no need to delete the old number first. The rAF
 // deferral is for iOS Safari, which drops a select() issued synchronously
@@ -660,10 +872,10 @@ document.addEventListener('focusin', event => {
   }
 });
 $('loadExample').addEventListener('click', () => {
-  $('temperature').value = -20; $('elevation').value = 1200; $('coldQnh').value = 1013; $('coldIas').value = 135; $('coldWindAngle').value = 0; $('coldWindSpeed').value = 10; $('coldAngle').value = '3.0'; rebuildRows(exampleRows); clearValidation();
+  setCanonical('temperature', -20); $('elevation').value = 1200; setCanonical('coldQnh', 1013); $('coldIas').value = 135; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 10); $('coldAngle').value = '3.0'; rebuildRows(exampleRows); clearValidation();
 });
 $('clearCold').addEventListener('click', () => {
-  $('temperature').value = ''; $('elevation').value = ''; $('coldQnh').value = 1013; $('coldIas').value = ''; $('coldWindAngle').value = ''; $('coldWindSpeed').value = ''; $('coldAngle').value = '3.0';
+  setCanonical('temperature', null); $('elevation').value = ''; setCanonical('coldQnh', 1013); $('coldIas').value = ''; $('coldWindAngle').value = ''; setCanonical('coldWindSpeed', null); $('coldAngle').value = '3.0';
   rebuildRows(initialRows);
   clearValidation(); lastResults = null; $('emptyState').hidden = false; $('results').hidden = true;
 });

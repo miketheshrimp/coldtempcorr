@@ -1,6 +1,6 @@
 # Temperature & Descent Calculator — 温度与下降计算器
 
-**Version 1.3.6 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
+**Version 1.3.7 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
 
 > [!CAUTION]
 > This is a planning and educational tool, not approved navigation equipment. Always follow the current procedure, applicable authority guidance, aircraft and operator limitations, chart notes, and ATC instructions. Independently verify every operational value before use.
@@ -59,6 +59,7 @@ The app has two modes, switched at the top of the page: **Cold correction** (低
 - v1.3.4 手机版式与配色：程序高度在手机上改成两条一行（四列），名称框缩到刚好显示最长的 "Step-down Fix"，整段高度减半；拖动排序适配两列网格。配色换成暖色系——深棕黑底、奶油字、余烬橙主色配琥珀辅色（日间为暖纸色），必填黄框保持不变以免和主色混淆。另加调色盘：白天/夜晚各 10 套配色方案（顶栏调色盘图标点开切换），两边各自记住选择，图表颜色跟随方案。
 - v1.3.5 程序高度名称改为固定文字不可修改（有人把高度填进名称框）：只有右边高度框能输入，点名称会聚焦到对应高度框；新增行自动命名 Fix 1、Fix 2…。配色白天夜晚再各加 5 套大网站风格（Chrome、Facebook、X、Instagram、YouTube），共各 15 套。
 - v1.3.6 默认程序高度行去掉删除按钮（防误碰删掉必要项目），只有手动添加的 Fix 行可删除；顶栏 logo 换成沿虚线下滑道下降的小飞机，favicon 同步更新。
+- v1.3.7 单位开关与整数输入：风速旁加 m/s ↔ 节、修正海压旁加 hPa ↔ inHg、温度旁加 °C ↔ °F 开关（默认 m/s、hPa、°C，同类字段同步切换、选择会被记住，已有值自动换算显示，计算结果不变）。除下滑角保留一位小数、inHg 保留两位小数外，所有输入框只收整数，误输小数自动四舍五入取整。
 
 ### 本地运行
 
@@ -118,6 +119,7 @@ Worked example (the app's built-in example): OAT 35°C, elevation 5,000 ft, IAS 
 - v1.3.4 phone layout and palette: procedure altitudes now sit two entries per line on phones (four columns), with the label box shrunk to fit the longest label ("Step-down Fix"), halving the section height; drag-to-reorder follows the two-column grid. The palette goes warm — deep brown-black, cream text, ember-orange accent with amber secondary (warm paper by day); the golden required-field rings stay as they were so they never read as the accent. Plus a palette picker: 10 day and 10 night color schemes behind the topbar palette icon, each mode remembering its own choice, chart colors following the scheme.
 - v1.3.5 procedure-altitude labels are fixed text, not editable (people were typing altitudes into the label box): only the altitude field on the right takes input, tapping a label focuses its field, and added rows are auto-named Fix 1, Fix 2, …. Five big-site schemes added to each mode (Chrome, Facebook, X, Instagram, YouTube) — 15 day + 15 night in total.
 - v1.3.6 the standard procedure-altitude rows no longer have a delete button (no accidental removal of required entries); only manually added Fix rows can be deleted. The topbar logo is now a small airplane descending along a dotted glidepath, favicon updated to match.
+- v1.3.7 unit switches and integer input: wind speed gets an m/s ↔ knots switch, QNH hPa ↔ inHg, temperature °C ↔ °F (defaults m/s, hPa, °C; fields of a kind switch together, the choice is remembered, existing values are re-displayed converted, and results are unchanged). Every input is whole numbers except the glide slope angle (one decimal) and QNH in inHg (two decimals); a typed decimal is rounded automatically.
 
 ### Run locally
 

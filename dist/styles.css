@@ -157,6 +157,7 @@ h1 em { color: var(--accent-2); font-style: normal; font-weight: 400; }
 .input-shell b { color: var(--form-muted); white-space: nowrap; padding-right: 13px; font-size: 11px; }
 .sign-toggle { flex: 0 0 auto; min-width: 38px; height: 34px; margin-left: 8px; border: 1px solid var(--field-border); border-radius: 9px; background: transparent; color: var(--form-text); font-size: 13px; font-weight: 750; padding: 0 8px; }
 .sign-toggle[aria-pressed="true"] { background: var(--calculate-bg); color: var(--calculate-text); border-color: transparent; }
+.unit-toggle { flex: 0 0 auto; margin-right: 8px; border: 1px solid var(--field-border); border-radius: 8px; background: transparent; color: var(--form-text); font-size: 11px; font-weight: 750; padding: 4px 7px; white-space: nowrap; cursor: pointer; }
 .altitude-heading { padding: 36px 0 18px; }
 .segment-hint { margin: -7px 0 17px; color: var(--form-muted); font-size: 10px; line-height: 1.5; }
 .segment-hint strong { color: var(--form-text); }
@@ -318,6 +319,7 @@ html[data-theme="day"] .mandatory-note { color: #8a6400; }
 :where(html.phone-layout) .input-shell select { padding-left: 9px; font-size: 16px; }
 :where(html.phone-layout) .input-shell b { padding-right: 7px; font-size: 8px; }
 :where(html.phone-layout) .sign-toggle { min-width: 30px; height: 28px; margin-left: 6px; border-radius: 7px; font-size: 11px; padding: 0 5px; }
+:where(html.phone-layout) .unit-toggle { margin-right: 5px; border-radius: 6px; font-size: 9px; padding: 3px 5px; }
 :where(html.phone-layout) .altitude-heading { padding: 8px 0 5px; }
 /* Two entries per line on phone: the label box only needs to fit the longest
    label ("Step-down Fix"), so label + altitude pairs sit side by side in
