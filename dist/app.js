@@ -51,16 +51,19 @@ function rebuildRows(rows) {
   rowUid = 0;
   rows.forEach(([label, altitude]) => addAltitudeRow(label, altitude));
 }
-function addAltitudeRow(label = '', altitude = '', active = String(altitude).trim() !== '') {
+function addAltitudeRow(label = '', altitude = '', active = String(altitude).trim() !== '', removable = false) {
   const uid = rowUid++;
   const row = document.createElement('div');
   row.className = 'altitude-row';
+  // Only manually added Fix rows get a delete button; the standard rows
+  // (IAF…MSA) cannot be removed, so a stray tap can't delete a required
+  // entry. Unneeded standard rows are simply left blank / toggled off.
   row.innerHTML = `
     <label class="toggle-wrap"><input class="row-toggle" type="checkbox" name="alt-toggle-${uid}" autocomplete="off" ${active ? 'checked' : ''} aria-label="Include this fix in calculations"><span class="toggle-ui" aria-hidden="true"></span></label>
     <label class="row-label" for="alt-value-${uid}">${escapeHtml(String(label))}</label>
     <div class="altitude-wrap"><input class="row-input altitude-input" id="alt-value-${uid}" type="number" name="alt-value-${uid}" inputmode="numeric" autocomplete="off" step="1" placeholder="Altitude" value="${escapeHtml(String(altitude))}" aria-label="Published altitude in feet MSL"><span>FT</span></div>
     <button class="drag-handle" type="button" aria-label="Hold and drag to reorder; use Option plus arrow keys on a keyboard">⋮⋮</button>
-    <button class="remove-row" type="button" aria-label="Remove altitude">×</button>`;
+    ${removable ? '<button class="remove-row" type="button" aria-label="Remove altitude">×</button>' : ''}`;
   const toggle = row.querySelector('.row-toggle');
   const altitudeInput = row.querySelector('.altitude-input');
   syncMandatoryRow(row);
@@ -71,7 +74,7 @@ function addAltitudeRow(label = '', altitude = '', active = String(altitude).tri
   });
   row.classList.toggle('is-disabled', !toggle.checked);
   setupRowReordering(row);
-  row.querySelector('.remove-row').addEventListener('click', () => {
+  row.querySelector('.remove-row')?.addEventListener('click', () => {
     row.remove();
     clearValidation();
     updateRowCount();
@@ -636,7 +639,7 @@ $('addRow').addEventListener('click', () => {
   const used = new Set([...rowsEl.querySelectorAll('.row-label')].map(el => el.textContent.trim()));
   let n = 1;
   while (used.has(`Fix ${n}`)) n++;
-  addAltitudeRow(`Fix ${n}`, '');
+  addAltitudeRow(`Fix ${n}`, '', false, true);
 });
 $('calculate').addEventListener('click', calculate);
 $('temperature').addEventListener('input', event => {
