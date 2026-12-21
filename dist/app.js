@@ -32,7 +32,7 @@ function isMandatoryRowLabel(label) {
   return text === 'FAF' || text === 'DA/MDA' || text === 'MAP' || text === 'MISSED APPROACH POINT';
 }
 function syncMandatoryRow(row) {
-  const label = row.querySelector('.label-input').value;
+  const label = row.querySelector('.row-label').textContent;
   row.classList.toggle('mandatory-row', isMandatoryRowLabel(label));
 }
 // Every input carries a unique name and autocomplete="off". This is load-
@@ -42,7 +42,9 @@ function syncMandatoryRow(row) {
 // so positions shift and values land in the wrong fields (2026-12-21:
 // procedure altitudes turned up in the Hot page's QNH/wind fields). Row uids
 // restart at 0 on every full rebuild, so the standard rows keep the same
-// names across reloads and label + altitude + toggle restore together.
+// names across reloads and altitude + toggle restore together. Row labels are
+// fixed text, not inputs (2026-12-21: people typed altitudes into the label
+// box), so only the altitude value and toggle are form controls.
 let rowUid = 0;
 function rebuildRows(rows) {
   rowsEl.innerHTML = '';
@@ -55,14 +57,12 @@ function addAltitudeRow(label = '', altitude = '', active = String(altitude).tri
   row.className = 'altitude-row';
   row.innerHTML = `
     <label class="toggle-wrap"><input class="row-toggle" type="checkbox" name="alt-toggle-${uid}" autocomplete="off" ${active ? 'checked' : ''} aria-label="Include this fix in calculations"><span class="toggle-ui" aria-hidden="true"></span></label>
-    <input class="row-input label-input" type="text" name="alt-label-${uid}" maxlength="36" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="e.g. FAF" value="${escapeHtml(String(label))}" aria-label="Altitude point label">
-    <div class="altitude-wrap"><input class="row-input altitude-input" type="number" name="alt-value-${uid}" inputmode="numeric" autocomplete="off" step="1" placeholder="Altitude" value="${escapeHtml(String(altitude))}" aria-label="Published altitude in feet MSL"><span>FT</span></div>
+    <label class="row-label" for="alt-value-${uid}">${escapeHtml(String(label))}</label>
+    <div class="altitude-wrap"><input class="row-input altitude-input" id="alt-value-${uid}" type="number" name="alt-value-${uid}" inputmode="numeric" autocomplete="off" step="1" placeholder="Altitude" value="${escapeHtml(String(altitude))}" aria-label="Published altitude in feet MSL"><span>FT</span></div>
     <button class="drag-handle" type="button" aria-label="Hold and drag to reorder; use Option plus arrow keys on a keyboard">⋮⋮</button>
     <button class="remove-row" type="button" aria-label="Remove altitude">×</button>`;
   const toggle = row.querySelector('.row-toggle');
   const altitudeInput = row.querySelector('.altitude-input');
-  const labelInput = row.querySelector('.label-input');
-  labelInput.addEventListener('input', () => syncMandatoryRow(row));
   syncMandatoryRow(row);
   toggle.addEventListener('change', () => row.classList.toggle('is-disabled', !toggle.checked));
   altitudeInput.addEventListener('input', () => {
@@ -279,7 +279,7 @@ function calculate() {
     .map((row, i) => {
       const altitudeValue = row.querySelector('.altitude-input').value.trim();
       return {
-        label: row.querySelector('.label-input').value.trim() || `Point ${i + 1}`,
+        label: row.querySelector('.row-label').textContent.trim() || `Point ${i + 1}`,
         altitudeValue,
         altitude: Number(altitudeValue)
       };
@@ -525,11 +525,11 @@ $('clearHot').addEventListener('click', () => {
 $('printHotResults').addEventListener('click', () => window.print());
 
 rebuildRows(initialRows);
-// Color palettes: 10 night + 10 day. The variable values live in styles.css
+// Color palettes: 15 night + 15 day (incl. Chrome/Facebook/X/Instagram/YouTube schemes). The variable values live in styles.css
 // (html[data-theme][data-palette] blocks); this table only drives the picker
 // (names + preview dots: background / accent / accent-2). Each mode remembers
 // its own palette, so day/night switching keeps both choices.
-const PALETTES = {"night": [{"id": "ember", "name": "Ember", "cn": "余烬", "dots": ["#16100b", "#ff8a2a", "#ffb03a"]}, {"id": "midnight", "name": "Midnight", "cn": "午夜", "dots": ["#0a1120", "#5ea8ff", "#7ee0d2"]}, {"id": "forest", "name": "Forest", "cn": "松林", "dots": ["#0c1710", "#4ade80", "#fbbf24"]}, {"id": "plum", "name": "Plum", "cn": "梅子", "dots": ["#180d1c", "#e879c6", "#a78bfa"]}, {"id": "ocean", "name": "Ocean", "cn": "深海", "dots": ["#06181d", "#22d3ee", "#fb7185"]}, {"id": "crimson", "name": "Crimson", "cn": "绯红", "dots": ["#1a0b0e", "#fb4d6d", "#ffb03a"]}, {"id": "indigo", "name": "Indigo", "cn": "靛蓝", "dots": ["#10101f", "#818cf8", "#f472b6"]}, {"id": "olive", "name": "Olive", "cn": "橄榄", "dots": ["#14160c", "#a3c14a", "#e0c068"]}, {"id": "slate", "name": "Slate", "cn": "石板", "dots": ["#111417", "#cbd5e1", "#f59e0b"]}, {"id": "mono", "name": "Mono", "cn": "黑白", "dots": ["#0a0a0a", "#f5f5f5", "#a3a3a3"]}], "day": [{"id": "paper", "name": "Paper", "cn": "暖纸", "dots": ["#f3ead9", "#b34e09", "#a33e1f"]}, {"id": "sky", "name": "Sky", "cn": "晴空", "dots": ["#e8f1f8", "#0369a1", "#0e7490"]}, {"id": "mint", "name": "Mint", "cn": "薄荷", "dots": ["#e6f4ec", "#047857", "#b45309"]}, {"id": "rose", "name": "Rose", "cn": "玫瑰", "dots": ["#f9e8ec", "#be123c", "#9333ea"]}, {"id": "sand", "name": "Sand", "cn": "沙丘", "dots": ["#f0e6d2", "#854d0e", "#3f6212"]}, {"id": "lavender", "name": "Lavender", "cn": "薰衣草", "dots": ["#ece8f7", "#6d28d9", "#be185d"]}, {"id": "peach", "name": "Peach", "cn": "蜜桃", "dots": ["#fdeee2", "#c2410c", "#be185d"]}, {"id": "sage", "name": "Sage", "cn": "鼠尾草", "dots": ["#e9efe4", "#3f6212", "#92400e"]}, {"id": "glacier", "name": "Glacier", "cn": "冰川", "dots": ["#e6f2f2", "#0f766e", "#1d4ed8"]}, {"id": "butter", "name": "Butter", "cn": "奶油", "dots": ["#fdf6d8", "#a16207", "#c2410c"]}]};
+const PALETTES = {"night": [{"id": "ember", "name": "Ember", "cn": "余烬", "dots": ["#16100b", "#ff8a2a", "#ffb03a"]}, {"id": "midnight", "name": "Midnight", "cn": "午夜", "dots": ["#0a1120", "#5ea8ff", "#7ee0d2"]}, {"id": "forest", "name": "Forest", "cn": "松林", "dots": ["#0c1710", "#4ade80", "#fbbf24"]}, {"id": "plum", "name": "Plum", "cn": "梅子", "dots": ["#180d1c", "#e879c6", "#a78bfa"]}, {"id": "ocean", "name": "Ocean", "cn": "深海", "dots": ["#06181d", "#22d3ee", "#fb7185"]}, {"id": "crimson", "name": "Crimson", "cn": "绯红", "dots": ["#1a0b0e", "#fb4d6d", "#ffb03a"]}, {"id": "indigo", "name": "Indigo", "cn": "靛蓝", "dots": ["#10101f", "#818cf8", "#f472b6"]}, {"id": "olive", "name": "Olive", "cn": "橄榄", "dots": ["#14160c", "#a3c14a", "#e0c068"]}, {"id": "slate", "name": "Slate", "cn": "石板", "dots": ["#111417", "#cbd5e1", "#f59e0b"]}, {"id": "mono", "name": "Mono", "cn": "黑白", "dots": ["#0a0a0a", "#f5f5f5", "#a3a3a3"]}, {"id": "chrome", "name": "Chrome", "cn": "谷歌", "dots": ["#202124", "#8ab4f8", "#fbbc04"]}, {"id": "facebook", "name": "Facebook", "cn": "脸书", "dots": ["#18191a", "#2d88ff", "#45bd62"]}, {"id": "x", "name": "X", "cn": "推特", "dots": ["#000000", "#1d9bf0", "#f91880"]}, {"id": "instagram", "name": "Instagram", "cn": "照片墙", "dots": ["#140a1c", "#e1306c", "#f77737"]}, {"id": "youtube", "name": "YouTube", "cn": "油管", "dots": ["#0f0f0f", "#ff4e45", "#3ea6ff"]}], "day": [{"id": "paper", "name": "Paper", "cn": "暖纸", "dots": ["#f3ead9", "#b34e09", "#a33e1f"]}, {"id": "sky", "name": "Sky", "cn": "晴空", "dots": ["#e8f1f8", "#0369a1", "#0e7490"]}, {"id": "mint", "name": "Mint", "cn": "薄荷", "dots": ["#e6f4ec", "#047857", "#b45309"]}, {"id": "rose", "name": "Rose", "cn": "玫瑰", "dots": ["#f9e8ec", "#be123c", "#9333ea"]}, {"id": "sand", "name": "Sand", "cn": "沙丘", "dots": ["#f0e6d2", "#854d0e", "#3f6212"]}, {"id": "lavender", "name": "Lavender", "cn": "薰衣草", "dots": ["#ece8f7", "#6d28d9", "#be185d"]}, {"id": "peach", "name": "Peach", "cn": "蜜桃", "dots": ["#fdeee2", "#c2410c", "#be185d"]}, {"id": "sage", "name": "Sage", "cn": "鼠尾草", "dots": ["#e9efe4", "#3f6212", "#92400e"]}, {"id": "glacier", "name": "Glacier", "cn": "冰川", "dots": ["#e6f2f2", "#0f766e", "#1d4ed8"]}, {"id": "butter", "name": "Butter", "cn": "奶油", "dots": ["#fdf6d8", "#a16207", "#c2410c"]}, {"id": "chrome", "name": "Chrome", "cn": "谷歌", "dots": ["#f8f9fa", "#1a73e8", "#188038"]}, {"id": "facebook", "name": "Facebook", "cn": "脸书", "dots": ["#f0f2f5", "#1464d2", "#2e8b1e"]}, {"id": "x", "name": "X", "cn": "推特", "dots": ["#ffffff", "#1479b8", "#e0245e"]}, {"id": "instagram", "name": "Instagram", "cn": "照片墙", "dots": ["#fafafa", "#b0266e", "#833ab4"]}, {"id": "youtube", "name": "YouTube", "cn": "油管", "dots": ["#ffffff", "#d90000", "#065fd4"]}]};
 const paletteDefaults = { night: 'ember', day: 'paper' };
 const paletteChoice = { night: null, day: null }; // session memory if localStorage is unavailable
 function currentMode() { return document.documentElement.dataset.theme === 'day' ? 'day' : 'night'; }
@@ -630,7 +630,14 @@ function syncThemeControl() {
   syncThemeColor();
 }
 syncThemeControl();
-$('addRow').addEventListener('click', () => addAltitudeRow('', ''));
+// Added rows get an automatic name (labels are fixed text, not editable):
+// the first unused "Fix N".
+$('addRow').addEventListener('click', () => {
+  const used = new Set([...rowsEl.querySelectorAll('.row-label')].map(el => el.textContent.trim()));
+  let n = 1;
+  while (used.has(`Fix ${n}`)) n++;
+  addAltitudeRow(`Fix ${n}`, '');
+});
 $('calculate').addEventListener('click', calculate);
 $('temperature').addEventListener('input', event => {
   const raw = event.currentTarget.value.trim();
