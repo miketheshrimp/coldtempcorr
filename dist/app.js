@@ -274,15 +274,18 @@ function displayToCanonical(type, display) {
   if (type === 'qnh') return units.qnh === 'inhg' ? display * INHG_TO_HPA : display;
   return units.temp === 'f' ? (display - 32) * 5 / 9 : display;
 }
-// The Hot OAT box holds a magnitude; the +/− button carries the sign of the
-// number as displayed (so −10°C shows as +14 in °F mode). Everywhere else
-// the display value is signed as typed.
+// The temperature boxes hold a magnitude; the +/− button carries the sign
+// of the number as displayed (so −10°C shows as +14 in °F mode). Cold
+// defaults to below zero, Hot to above. Everywhere else the display value
+// is signed as typed.
 function parseDisplayValue(id) {
   const raw = $(id).value.trim();
   if (raw === '' || raw === '-') return NaN;
   const value = Number(raw);
   if (!Number.isFinite(value)) return NaN;
-  return id === 'hotTemperature' ? (hotTempNegative ? -1 : 1) * Math.abs(value) : value;
+  if (id === 'hotTemperature') return (hotTempNegative ? -1 : 1) * Math.abs(value);
+  if (id === 'temperature') return (coldTempNegative ? -1 : 1) * Math.abs(value);
+  return value;
 }
 function getCanonical(id) {
   const stored = $(id).dataset.canonical;
@@ -295,9 +298,9 @@ function renderUnitField(id) {
   const stored = el.dataset.canonical;
   if (stored === undefined || stored === '') { el.value = ''; return; }
   const display = canonicalToDisplay(FIELD_UNIT_TYPE[id], Number(stored));
-  if (id === 'hotTemperature') {
-    hotTempNegative = display < 0;
-    syncHotTempSign();
+  if (id === 'hotTemperature' || id === 'temperature') {
+    if (id === 'hotTemperature') { hotTempNegative = display < 0; syncHotTempSign(); }
+    else { coldTempNegative = display <= 0; syncColdTempSign(); }
     el.value = String(roundHalfAway(Math.abs(display)));
   } else {
     el.value = String(roundHalfAway(display, unitDecimals(FIELD_UNIT_TYPE[id])));
@@ -307,6 +310,7 @@ function setCanonical(id, canonical) {
   const el = $(id);
   el.dataset.canonical = canonical === null || canonical === undefined || !Number.isFinite(canonical) ? '' : String(canonical);
   if (id === 'hotTemperature' && el.dataset.canonical === '') { hotTempNegative = false; syncHotTempSign(); }
+  if (id === 'temperature' && el.dataset.canonical === '') { coldTempNegative = true; syncColdTempSign(); }
   renderUnitField(id);
 }
 // Altimeter settings are often given without the decimal point: in inHg
@@ -332,7 +336,7 @@ function normalizeUnitField(id) {
   if (rounded !== display || display !== rawDisplay) {
     el.dataset.canonical = String(displayToCanonical(FIELD_UNIT_TYPE[id], rounded));
     renderUnitField(id);
-  } else if (el.value.trim() !== String(id === 'hotTemperature' ? Math.abs(rounded) : rounded)) {
+  } else if (el.value.trim() !== String(id === 'hotTemperature' || id === 'temperature' ? Math.abs(rounded) : rounded)) {
     renderUnitField(id); // tidy formatting only ("10.0" -> "10"), canonical untouched
   }
 }
@@ -365,16 +369,13 @@ function applyUnitType(type) {
       else { el.min = '900'; el.max = '1100'; el.step = '1'; }
     }
     if (type === 'temp' && id === 'temperature') {
-      if (units.temp === 'f') { el.min = '-58'; el.max = '32'; } else { el.min = '-50'; el.max = '0'; }
-      el.step = '1';
+      el.min = '0'; el.max = units.temp === 'f' ? '58' : '50'; el.step = '1';
     }
     if (type === 'temp' && id === 'hotTemperature') { el.min = '0'; el.max = units.temp === 'f' ? '122' : '50'; el.step = '1'; }
     renderUnitField(id);
   }
   if (type === 'temp') {
-    $('tempHint').textContent = units.temp === 'f'
-      ? 'Type −58–32°F; above 32 the minus sign is added automatically'
-      : 'Type 0–50; the minus sign is added automatically';
+    $('tempHint').textContent = 'Below zero by default; tap +/− to change the sign';
   }
 }
 function toggleUnit(type) {
@@ -382,19 +383,6 @@ function toggleUnit(type) {
   units[type] = def.options.find(option => option !== units[type]);
   try { localStorage.setItem('cold-altitude-unit-' + type, units[type]); } catch {}
   applyUnitType(type);
-}
-// Cold temperature auto-negate, unit-aware: in °C any positive entry is a
-// magnitude below zero (type 3, get −3). In °F the valid cold range runs
-// to +32, so only an entry above 32 is treated as a magnitude (type 40,
-// get −40°F); 20 stays 20°F.
-function coldTempAutoNegate() {
-  const el = $('temperature');
-  const raw = el.value.trim();
-  if (!raw || raw === '-') return;
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return;
-  const threshold = units.temp === 'f' ? 32 : 0;
-  if (value > threshold) el.value = String(-value);
 }
 function initUnitSystem() {
   for (const id of Object.keys(FIELD_UNIT_TYPE)) {
@@ -411,10 +399,7 @@ function initUnitSystem() {
     } else {
       el.dataset.canonical = '';
     }
-    el.addEventListener('input', () => {
-      if (id === 'temperature') coldTempAutoNegate();
-      syncCanonicalFromDisplay(id);
-    });
+    el.addEventListener('input', () => syncCanonicalFromDisplay(id));
   }
   for (const type of Object.keys(UNIT_TYPES)) applyUnitType(type);
   document.querySelectorAll('.unit-toggle').forEach(button => {
@@ -660,6 +645,11 @@ function clearHotValidation() { $('hotValidation').hidden = true; }
 let hotTempNegative = false;
 function syncHotTempSign() { const b = $('hotTempSign'); b.textContent = hotTempNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(hotTempNegative)); }
 $('hotTempSign').addEventListener('click', () => { hotTempNegative = !hotTempNegative; syncHotTempSign(); syncCanonicalFromDisplay('hotTemperature'); });
+// Cold temperature sign: below zero by default, no auto-negate — the
+// pilot sets the sign explicitly with the +/− button.
+let coldTempNegative = true;
+function syncColdTempSign() { const b = $('coldTempSign'); b.textContent = coldTempNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(coldTempNegative)); }
+$('coldTempSign').addEventListener('click', () => { coldTempNegative = !coldTempNegative; syncColdTempSign(); syncCanonicalFromDisplay('temperature'); });
 function calculateHot() {
   clearHotValidation();
   normalizeAllInputs();
@@ -865,7 +855,6 @@ $('addRow').addEventListener('click', () => {
   addAltitudeRow(`Fix ${n}`, '', false, true);
 });
 $('calculate').addEventListener('click', calculate);
-// Cold-temperature auto-negate lives in initUnitSystem (unit-aware).
 // Tapping a filled field selects its whole value, so typing replaces it
 // instead of appending — no need to delete the old number first. The rAF
 // deferral is for iOS Safari, which drops a select() issued synchronously
