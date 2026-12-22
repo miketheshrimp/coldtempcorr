@@ -200,13 +200,15 @@ h1 em { color: var(--accent-2); font-style: normal; font-weight: 400; }
 .off-badge { display: inline-block; padding: 3px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--form-muted); font-size: 8px; text-transform: uppercase; letter-spacing: .08em; }
 .add-button { width: 100%; margin-top: 10px; height: 46px; border: 1px dashed var(--form-muted); background: transparent; border-radius: 10px; color: var(--form-text); font-size: 12px; font-weight: 700; }
 .add-button span { color: var(--accent); font-size: 17px; margin-right: 6px; }
+.add-button:disabled { opacity: .45; cursor: not-allowed; }
+.add-button:disabled span { color: inherit; }
 .validation { margin-top: 14px; border-left: 3px solid #d34a31; padding: 10px 12px; background: #ffe5df; color: #8b2b1c; font-size: 12px; line-height: 1.5; }
 .calculate-button { margin-top: 22px; width: 100%; min-height: 63px; border: 0; border-radius: 12px; background: var(--calculate-bg); color: var(--calculate-text); display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-weight: 750; }
 .calculate-button span:last-child { color: var(--calculate-accent); font-size: 25px; transition: transform .2s ease; }
 .calculate-button:hover span:last-child { transform: translateX(5px); }
 .results-heading .step { color: var(--accent); border-color: var(--accent); opacity: 1; }
 .mobile-results-hint { display: none; color: var(--muted); font-size: 9px; letter-spacing: .04em; }
-.icon-button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 50%; color: var(--paper); }
+.icon-button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 50%; color: var(--paper); display: inline-flex; align-items: center; justify-content: center; }
 .empty-state { min-height: 700px; display: grid; place-content: center; justify-items: center; text-align: center; }
 .empty-state h3 { margin: 28px 0 8px; font-size: 27px; letter-spacing: -.035em; }
 .empty-state p { color: var(--muted); max-width: 340px; font-size: 13px; line-height: 1.6; }
@@ -271,6 +273,8 @@ body, .topbar, .input-panel, .results-panel, .input-shell, .row-input, .summary-
 .hot-summary-grid { grid-template-columns: 1fr 1fr 1fr; }
 .heading-actions { display: flex; gap: 14px; align-items: center; }
 .mandatory-shell { border: 2px solid #f2b705 !important; box-shadow: 0 0 0 3px rgba(242,183,5,.22); }
+.input-shell.is-invalid { border: 2px solid #e5484d !important; box-shadow: 0 0 0 3px rgba(229,72,77,.28); }
+.altitude-wrap.is-invalid .row-input { border: 2px solid #e5484d !important; box-shadow: 0 0 0 2px rgba(229,72,77,.28); }
 .mandatory-note { color: #d9a400; font-size: 11px; line-height: 1.6; margin: 16px 0 28px; text-align: center; }
 html[data-theme="day"] .mandatory-note { color: #8a6400; }
 .altitude-row.mandatory-row .row-input { border: 2px solid #f2b705; box-shadow: 0 0 0 2px rgba(242,183,5,.22); }
@@ -427,6 +431,20 @@ html[data-theme="day"] .mandatory-note { color: #8a6400; }
    centered, but compact on phone so it costs only ~6px more than the original. */
 :where(html.phone-layout) .input-panel { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
 :where(html.phone-layout) .mandatory-note { margin: 2px 0 8px; }
+/* Phone results carousel height fix: the split-screen era gave #results a
+   definite height and stretched every card to it (height:100%). With the
+   full-page layout the container height is auto, so the row grew to the
+   tallest card — and the chart fed the growth: canvas-wrap was
+   height:calc(100% - 42px) of an indefinite-height card, so the canvas
+   took its intrinsic (attribute) height, drawChart copied that back into
+   the attribute at devicePixelRatio, and every iOS URL-bar resize redraw
+   multiplied the chart height again. Cards now size to their content and
+   the canvas wrap has a definite height, breaking the feedback loop. */
+:where(html.phone-layout) #results { align-items: start; }
+:where(html.phone-layout) #results > * { height: auto; }
+:where(html.phone-layout) .canvas-wrap { height: 280px; }
+:where(html.phone-layout) .table-scroll { height: auto; }
+:where(html.phone-layout) .summary-grid { grid-template-rows: auto auto; }
 /* Phone full-page layout v1.0.15:
    Drop the 54%/46% split-screen. The whole page scrolls as one document:
    Sections 1 + 2 are in the normal flow and fit in one view, Section 3 sits

@@ -103,27 +103,27 @@
           </label>
           <label class="field">
             <span>Indicated airspeed</span>
-            <div class="input-shell mandatory-shell">
-              <input id="coldIas" name="coldIas" autocomplete="off" type="number" inputmode="decimal" min="1" max="600" step="1" placeholder="—">
+            <div class="input-shell">
+              <input id="coldIas" name="coldIas" autocomplete="off" type="number" inputmode="decimal" min="1" max="250" step="1" placeholder="—">
               <b>kt</b>
             </div>
-            <small>IAS on the final segment</small>
+            <small>IAS on the final segment — only needed with FAF + DA/MDA for profile/VSI</small>
           </label>
           <label class="field">
             <span>Wind angle to runway</span>
-            <div class="input-shell mandatory-shell">
+            <div class="input-shell">
               <input id="coldWindAngle" name="coldWindAngle" autocomplete="off" type="number" inputmode="decimal" min="0" max="180" step="1" value="0" placeholder="0">
               <b>°</b>
             </div>
-            <small>Angle between wind and runway: 0° = headwind, 90° = crosswind, 180° = tailwind</small>
+            <small>Angle between wind and runway: 0° = headwind, 90° = crosswind, 180° = tailwind — profile/VSI only</small>
           </label>
           <label class="field">
             <span>Wind speed</span>
-            <div class="input-shell mandatory-shell">
-              <input id="coldWindSpeed" name="coldWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="103" step="1" value="0" placeholder="0">
+            <div class="input-shell">
+              <input id="coldWindSpeed" name="coldWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="51" step="1" value="0" placeholder="0">
               <button type="button" class="unit-toggle" data-unit="wind" aria-label="Wind speed unit m/s — switch to knots"><span class="unit-opt is-active" data-opt="ms">m/s</span><span class="unit-opt" data-opt="kt">kt</span></button>
             </div>
-            <small>Headwind component is calculated: speed × cos(angle)</small>
+            <small>Headwind component is calculated: speed × cos(angle) — profile/VSI only</small>
           </label>
           <label class="field">
             <span>Glide slope angle</span>
@@ -143,7 +143,7 @@
             <small>Default 3.0°, in 0.1° steps</small>
           </label>
         </div>
-        <p class="mandatory-note">Amber boxes are required: temperature, elevation, IAS, wind angle and speed, plus one FAF row and one DA/MDA row.</p>
+        <p class="mandatory-note">Amber boxes are required: temperature and elevation, plus at least one altitude row — that alone calculates the correction (DA/MDA on its own is enough). IAS, wind, QNH and FAF are only needed for the final-segment profile and VSI.</p>
 
         <div class="altitude-heading">
           <div>
@@ -152,7 +152,7 @@
           </div>
           <span class="count-label"><strong id="rowCount">8</strong> entries</span>
         </div>
-        <p class="segment-hint">Entering an altitude switches that fix on; clearing it switches the fix off. Hold <strong>⋮⋮</strong> and drag to reorder. Active FAF and DA/MDA rows define the graph.</p>
+        <p class="segment-hint">Entering an altitude switches that fix on; clearing it switches the fix off. Hold <strong>⋮⋮</strong> and drag to reorder. Enter FAF and DA/MDA together to also get the final-segment profile and VSI; DA/MDA alone corrects just the DA/MDA.</p>
 
         <div class="column-labels" aria-hidden="true">
           <span>Use</span><span>Label</span><span>Published altitude</span><span>Order</span><span></span>
@@ -174,13 +174,13 @@
             <h2>Corrected profile</h2>
           </div>
           <span class="mobile-results-hint">Swipe results ↔</span>
-          <button id="printResults" class="icon-button" type="button" title="Print or save as PDF" aria-label="Print or save results">↗</button>
+          <button id="printResults" class="icon-button" type="button" title="Print or save as PDF" aria-label="Print or save results"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg></button>
         </div>
 
         <div id="emptyState" class="empty-state">
           <div class="radar" aria-hidden="true"><span></span></div>
           <h3>Ready for the cold.</h3>
-          <p>Enter your conditions plus FAF and DA/MDA altitudes to build the corrected final-segment profile.</p>
+          <p>Enter your conditions and the altitude to correct — DA/MDA alone works; add FAF for the corrected final-segment profile.</p>
         </div>
 
         <div id="results" hidden>
@@ -197,13 +197,13 @@
             </div>
           </section>
 
-          <div class="vsi-explainer">
+          <div class="vsi-explainer" id="vsiExplainer">
             <span>Same physical path in cold air</span>
             <strong id="samePathIndicatedVs">—</strong>
             <p>Estimated pressure-derived VSI indication if the aircraft maintained the full geometric path instead of following the shallower uncompensated barometric path.</p>
           </div>
 
-          <div class="summary-grid">
+          <div class="summary-grid" id="summaryGrid">
             <article class="summary-card featured">
               <span>Actual cold final angle</span>
               <strong id="actualGradient">—</strong>
@@ -226,7 +226,7 @@
             </article>
           </div>
 
-          <section class="chart-card">
+          <section class="chart-card" id="chartCard">
             <div class="chart-title">
               <div>
                 <h3>FAF → DA/MDA descent comparison</h3>
@@ -288,7 +288,7 @@
           <label class="field">
             <span>Indicated airspeed</span>
             <div class="input-shell">
-              <input id="hotIas" name="hotIas" autocomplete="off" type="number" inputmode="decimal" min="1" max="600" step="1" placeholder="—">
+              <input id="hotIas" name="hotIas" autocomplete="off" type="number" inputmode="decimal" min="1" max="250" step="1" placeholder="—">
               <b>kt</b>
             </div>
             <small>IAS on the final segment</small>
@@ -304,7 +304,7 @@
           <label class="field">
             <span>Wind speed</span>
             <div class="input-shell">
-              <input id="hotWindSpeed" name="hotWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="103" step="1" value="0" placeholder="0">
+              <input id="hotWindSpeed" name="hotWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="51" step="1" value="0" placeholder="0">
               <button type="button" class="unit-toggle" data-unit="wind" aria-label="Wind speed unit m/s — switch to knots"><span class="unit-opt is-active" data-opt="ms">m/s</span><span class="unit-opt" data-opt="kt">kt</span></button>
             </div>
             <small>Headwind component is calculated: speed × cos(angle). Groundspeed is calculated, not entered.</small>
@@ -332,7 +332,7 @@
             <span class="step">02</span>
             <h2>Indicated vertical speed</h2>
           </div>
-          <button id="printHotResults" class="icon-button" type="button" title="Print or save as PDF" aria-label="Print or save results">↗</button>
+          <button id="printHotResults" class="icon-button" type="button" title="Print or save as PDF" aria-label="Print or save results"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg></button>
         </div>
 
         <div id="hotEmptyState" class="empty-state">
@@ -408,9 +408,9 @@
 
   <footer>
     <span>Temperature &amp; Descent Calculator</span>
-    <span>Version 1.4.1 · Works offline after first successful load</span>
+    <span>Version 1.4.2 · Works offline after first successful load</span>
   </footer>
 
-  <script src="app.js?v=1.4.1" defer></script>
+  <script src="app.js?v=1.4.2" defer></script>
 </body>
 </html>
