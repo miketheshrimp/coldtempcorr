@@ -271,6 +271,14 @@ body, .topbar, .input-panel, .results-panel, .input-shell, .row-input, .summary-
 .mode-button.is-active { background: var(--accent); color: var(--ink); border-color: var(--accent); }
 .hot-conditions-grid { grid-template-columns: repeat(3, 1fr); }
 .hot-summary-grid { grid-template-columns: 1fr 1fr 1fr; }
+/* DA-only descent-rate strip: GS + standard VS + target VSI in one row. */
+.vs-strip { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 10px; margin-top: 10px; }
+.vs-strip[hidden] { display: none; }
+.vs-strip .summary-card { min-height: 0; padding: 14px; gap: 4px; }
+.vs-strip .summary-card strong { font-size: 24px; }
+:where(html.phone-layout) .vs-strip { grid-template-columns: 1fr 1fr 1.25fr; gap: 6px; }
+:where(html.phone-layout) .vs-strip .summary-card { padding: 10px; }
+:where(html.phone-layout) .vs-strip .summary-card strong { font-size: 18px; }
 .heading-actions { display: flex; gap: 14px; align-items: center; }
 .mandatory-shell { border: 2px solid #f2b705 !important; box-shadow: 0 0 0 3px rgba(242,183,5,.22); }
 .input-shell.is-invalid { border: 2px solid #e5484d !important; box-shadow: 0 0 0 3px rgba(229,72,77,.28); }

@@ -735,8 +735,27 @@ function calculate() {
   const faf = computed.find(r => /\bP?FAF\b/i.test(r.label));
   const map = computed.find(r => /\bMAP\b|missed approach point|DA\/MDA|\bDA\b|\bMDA\b/i.test(r.label));
   if (!profileMode) {
-    // Corrections-only result: no FAF–DA/MDA pair, so no profile/VSI.
-    lastResults = { temp, elevation, qnh, ias, headwind, windAngle, windSpeed, angleDeg, computed, profileMode: false };
+    // Corrections-only result: no FAF–DA/MDA pair, so no profile/chart.
+    // The descent rate itself needs no procedure altitudes, though: with
+    // IAS entered, show GS + standard VS + target VSI for the geometric
+    // path. The table correction is proportional to height, so the layer
+    // factor at the DA/MDA height equals the FAF–DA/MDA factor — the
+    // target VSI matches profile mode exactly for the same conditions.
+    let vsStrip = null;
+    if (iasValue) {
+      if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showValidation(units.qnh === 'inhg' ? 'Enter a QNH between 26.58 and 32.48 inHg.' : 'Enter a QNH between 900 and 1,100 hPa.');
+      if (!Number.isFinite(ias) || ias <= 0 || ias > 250) return showValidation('Enter an IAS between 1 and 250 knots.');
+      if (windErr) { checkLiveField('coldWindAngle'); return showValidation(windErr); }
+      const { tas, groundspeed } = aeroConditions({ ias, qnh, elevation, tempC: temp, headwind });
+      if (!Number.isFinite(groundspeed) || groundspeed <= 0) return showValidation('The calculated groundspeed is not positive — check IAS and headwind component.');
+      const gradient = Math.tan(angleDeg * Math.PI / 180);
+      const standardVs = groundspeed * FEET_PER_MINUTE_PER_KNOT * gradient;
+      const refRow = map || computed.reduce((lowest, r) => r.height < lowest.height ? r : lowest, computed[0]);
+      const refHeight = Math.max(refRow.height, 200);
+      const layerScale = (refHeight - correctionAt(temp, refHeight)) / refHeight;
+      vsStrip = { tas, groundspeed, standardVs, targetVs: standardVs / layerScale, windPhrase: windPhraseFor(headwind) };
+    }
+    lastResults = { temp, elevation, qnh, ias, headwind, windAngle, windSpeed, angleDeg, computed, profileMode: false, vsStrip };
     renderResults(lastResults);
     return;
   }
@@ -771,10 +790,19 @@ function renderResults(data) {
   $('vsiExplainer').hidden = !profile;
   $('summaryGrid').hidden = !profile;
   $('chartCard').hidden = !profile;
+  $('vsStrip').hidden = profile || !data.vsStrip;
   if (!profile) {
+    if (data.vsStrip) {
+      $('stripGs').textContent = `${Math.round(data.vsStrip.groundspeed)} kt`;
+      $('stripGsNote').textContent = `IAS ${Math.round(data.ias)} kt · TAS ${Math.round(data.vsStrip.tas)} kt · ${data.vsStrip.windPhrase}`;
+      $('stripStandardVs').textContent = `${Math.round(data.vsStrip.standardVs)} fpm`;
+      $('stripStandardNote').textContent = `${data.angleDeg.toFixed(1)}° nominal path`;
+      $('stripTargetVs').textContent = `${Math.round(data.vsStrip.targetVs)} fpm`;
+      $('stripTargetNote').textContent = `VSI to hold the true ${data.angleDeg.toFixed(1)}° path in cold air`;
+    }
     $('resultsBody').innerHTML = data.computed.map(r => `<tr><td>${escapeHtml(displayPointLabel(r.label))}</td><td>${formatFt(r.altitude)}</td><td>+${Math.round(r.correction)} ft</td><td><strong>${formatCorrectedAltitude(r)}</strong></td></tr>`).join('');
     const extrapolatedOnly = data.computed.some(r => r.height > 5000);
-    $('methodNote').innerHTML = `<strong>Calculation note:</strong> Altitude corrections only — no FAF + DA/MDA pair was entered, so the final-segment profile and VSI analysis is skipped (correcting DA/MDA on its own, e.g. when radar vectored, needs only temperature, elevation and the DA/MDA altitude). Values are interpolated from the FAA/ICAO table and shown to the nearest foot.${extrapolatedOnly ? ' One or more points exceed 5,000 ft AAE; those values use a linear extension of the final table interval, which the FAA permits as an optional extrapolation method.' : ''} Operational guidance always takes precedence.`;
+    $('methodNote').innerHTML = `<strong>Calculation note:</strong> Altitude corrections${data.vsStrip ? ' plus descent rate' : ' only'} — no FAF + DA/MDA pair was entered, so the final-segment profile and chart are skipped (correcting DA/MDA on its own, e.g. when radar vectored, needs only temperature, elevation and the DA/MDA altitude).${data.vsStrip ? ` Target VSI is the pressure-derived indication for holding the true ${data.angleDeg.toFixed(1)}° geometric path at GS ${Math.round(data.vsStrip.groundspeed)} kt, using the table layer factor at the DA/MDA height — the same value profile mode gives for these conditions.` : ' Enter IAS as well to see the descent rate for these conditions.'} Values are interpolated from the FAA/ICAO table and shown to the nearest foot.${extrapolatedOnly ? ' One or more points exceed 5,000 ft AAE; those values use a linear extension of the final table interval, which the FAA permits as an optional extrapolation method.' : ''} Operational guidance always takes precedence.`;
     $('chartNarrative').textContent = '';
     if (window.innerWidth >= 641 && window.innerWidth < 1000) $('results').scrollIntoView({behavior: 'smooth', block: 'start'});
     return;

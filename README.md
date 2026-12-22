@@ -1,6 +1,6 @@
 # Temperature & Descent Calculator — 温度与下降计算器
 
-**Version 1.4.2 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
+**Version 1.4.3 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
 
 > [!CAUTION]
 > This is a planning and educational tool, not approved navigation equipment. Always follow the current procedure, applicable authority guidance, aircraft and operator limitations, chart notes, and ATC instructions. Independently verify every operational value before use.
@@ -65,6 +65,7 @@ The app has two modes, switched at the top of the page: **Cold correction** (低
 - v1.4.0 修正海压按首位数字自动识别单位（9/1 开头按 hPa，2/3 开头按 inHg，开关同步切换）；温度每次打开默认 °C；正负号开关带颜色（负蓝、正红）提醒注意符号。风速、修正海压同样每次打开回到默认（m/s、hPa），单位选择不跨次记住。
 - v1.4.1 风向风速默认 0（必填框保留，清空后自动恢复显示 0，不留空）；inHg 始终显示四位数字（29.90 不省略末尾 0）。
 - v1.4.2 风向夹角超出 0–180° 时输入当下就标红框并显示错误，不用等点计算；改回范围内红框和错误立即消失（Cold、Hot 两页一致）。只填 DA/MDA 也能算修正（不再强制填 FAF，IAS/风向/风速/QNH 也都不强制、不拦计算，琥珀必填框只剩温度、标高和程序高度行），此时只出修正表；FAF 与 DA/MDA 都填才出最后航段剖面和 VSI。修复手机端结果区排版：线形图高度会越滚越高、把整排卡片撑得老长（画布高度反馈放大），现在卡片按内容定高、线形图固定高度。输入限制补全：温度、标高、IAS 上限、风速超出范围也和夹角一样输入当下标红框+提示；QNH、Hot 下滑角、程序高度低于机场标高在失焦时标红（输入过程会经过无效中间值，不适合实时报）；程序高度加 22,000 ft 上限防多打一个零（覆盖拉萨 MSA 最高扇区 21,700 ft、西宁 16,732 ft）；IAS 上限由 600 收紧到 250 kt、风速上限由 200 kt（103 m/s）收紧到 100 kt（51 m/s），按实际运行取值、超了基本是输错；程序高度行最多 12 行（标准 8 行 + 最多加 4 个 Fix），到顶 Add 按钮变灰；打印按钮图标由 ↗ 换成打印机图标（↗ 容易被当成分享/外链）；计算报错时清掉上一次的结果，不再让旧数值挂在错误提示下面（例如风速把 m/s 当 kt 填、地速算成负数时）；手机双列布局下拖拽排序改按被拖行的中心判定插入位置，右列的行不用再拖到很靠左才能移动。
+- v1.4.3 只填 DA/MDA 时，只要填了 IAS，结果下方加一条精简下降率：GS + Standard VS + Target VSI（低温下保持真实下滑道时 VSI 应指示的值，突出显示）。下降率本来就不依赖程序高度，Target VSI 与 FAF+DA 剖面模式同条件算出的值完全一致；没填 IAS 时仍只出修正表。
 
 ### 本地运行
 
@@ -130,6 +131,7 @@ Worked example (the app's built-in example): OAT 35°C, elevation 5,000 ft, IAS 
 - v1.4.0 QNH unit auto-detected from the first digit typed (9/1 = hPa, 2/3 = inHg, switch follows visibly); temperature always starts in °C; sign switches are coloured (blue below zero, red above) so the sign stands out. Wind and QNH likewise return to their defaults (m/s, hPa) on every load — unit choices are not remembered between sessions.
 - v1.4.1 wind angle and speed default to 0 (required boxes kept; clearing one restores 0 instead of leaving it blank); inHg always displays four digits (29.90 keeps its trailing zero).
 - v1.4.2 a wind angle outside 0–180° is flagged as it is typed — red ring on the box plus the error message — instead of only after Calculate; correcting it clears both at once (Cold and Hot pages alike). DA/MDA on its own now calculates its correction (FAF no longer forced; IAS, wind angle/speed and QNH are likewise optional and never block a plain correction — amber mandatory rings remain only on temperature, elevation and the altitude rows) and shows the correction table only; entering both FAF and DA/MDA adds the final-segment profile and VSI. Fixed the phone results layout where the profile chart kept growing taller on scroll and stretched the whole card row with it (canvas height feedback); cards now size to content and the chart has a fixed height. Input limits completed: temperature, elevation, IAS above its limit and wind speed out of range now flag live with a red ring and message just like the wind angle; QNH, the Hot glide angle and a procedure altitude below airport elevation flag on blur instead (valid entries pass through invalid prefixes while typing); procedure altitudes are capped at 22,000 ft MSL as a typo guard (covers the highest MSA sectors in normal operations: Lhasa 21,700 ft, Xining 16,732 ft); the IAS limit is tightened from 600 to 250 kt and wind speed from 200 kt (103 m/s) to 100 kt (51 m/s), matching normal operations — anything above is a typo; altitude rows are capped at 12 total (8 standard + up to 4 added Fix rows), with the Add button disabled at the cap; the print button icon changes from ↗ to a printer glyph (↗ reads as share/external link); a failed calculation now clears the previous results instead of leaving stale numbers under the error banner (e.g. wind entered in m/s instead of knots, driving groundspeed negative); drag-reordering in the two-up phone layout now inserts by the dragged row center, so right-column rows no longer need dragging far left before they move.
+- v1.4.3 DA/MDA-only results gain a compact descent-rate strip when IAS is entered: GS + standard VS + target VSI (the indication for holding the true glide path in cold air, highlighted). The rate never depended on procedure altitudes, and the target VSI matches profile mode exactly for the same conditions; without IAS the correction table stands alone as before.
 
 ### Run locally
 
