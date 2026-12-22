@@ -155,8 +155,11 @@ h1 em { color: var(--accent-2); font-style: normal; font-weight: 400; }
 .input-shell input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; padding: 0 4px 0 15px; font-size: 22px; font-weight: 720; color: var(--form-text); }
 .input-shell select { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; padding: 0 4px 0 15px; font-size: 22px; font-weight: 720; color: var(--form-text); appearance: none; -webkit-appearance: none; }
 .input-shell b { color: var(--form-muted); white-space: nowrap; padding-right: 13px; font-size: 11px; }
-.sign-toggle { flex: 0 0 auto; min-width: 38px; height: 34px; margin-left: 8px; border: 1px solid var(--field-border); border-radius: 9px; background: transparent; color: var(--form-text); font-size: 13px; font-weight: 750; padding: 0 8px; }
-.sign-toggle[aria-pressed="true"] { background: var(--calculate-bg); color: var(--calculate-text); border-color: transparent; }
+/* Sign switch: both states coloured so the sign is impossible to miss —
+   blue for below zero, red for above. */
+.sign-toggle { flex: 0 0 auto; min-width: 38px; height: 34px; margin-left: 8px; border: 1px solid transparent; border-radius: 9px; color: #fff; font-size: 15px; font-weight: 800; padding: 0 8px; cursor: pointer; }
+.sign-toggle[aria-pressed="true"] { background: #2563eb; }
+.sign-toggle[aria-pressed="false"] { background: #dc2626; }
 /* Segmented unit switch: both units shown, the selected one filled and
    bold so the current unit reads at a glance. */
 .unit-toggle { flex: 0 0 auto; display: inline-flex; gap: 1px; margin-right: 6px; border: 1px solid var(--field-border); border-radius: 9px; background: transparent; padding: 2px; white-space: nowrap; cursor: pointer; }

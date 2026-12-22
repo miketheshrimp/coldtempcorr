@@ -1,5 +1,5 @@
-const CACHE = 'cold-altitude-v44';
-const ASSETS = ['./', './index.html', './styles.css', './app.js?v=1.3.9', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'cold-altitude-v45';
+const ASSETS = ['./', './index.html', './styles.css', './app.js?v=1.4.0', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });

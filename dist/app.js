@@ -232,7 +232,7 @@ function windRangeError(windAngle, windSpeed, headwind, speedLimitKt = 200, spee
 /* ---- Unit switches: wind m/s↔kt, QNH hPa↔inHg, temperature °C↔°F ----
    One shared state per quantity: every field of that kind carries a small
    unit button, tapping any of them flips all of them together. Defaults are
-   m/s, hPa, °C; the choice persists in localStorage like the palette.
+   m/s, hPa, °C on every load; a switch applies to the current session only.
    The calculation itself never changes: each unit field keeps a canonical
    value (knots / hPa / °C, full precision) in dataset.canonical, and the
    box only shows that value converted and rounded for display. Typing
@@ -254,11 +254,9 @@ const UNIT_TYPES = {
 const FIELD_UNIT_TYPE = {};
 for (const [type, def] of Object.entries(UNIT_TYPES)) def.fields.forEach(id => { FIELD_UNIT_TYPE[id] = type; });
 const units = {};
-for (const [type, def] of Object.entries(UNIT_TYPES)) {
-  let saved = null;
-  try { saved = localStorage.getItem('cold-altitude-unit-' + type); } catch {}
-  units[type] = def.options.includes(saved) ? saved : def.options[0];
-}
+// Every load starts from the defaults: m/s, hPa, °C. Unit choices apply
+// to the current session only and are not remembered.
+for (const [type, def] of Object.entries(UNIT_TYPES)) units[type] = def.options[0];
 function roundHalfAway(value, decimals = 0) {
   const factor = 10 ** decimals;
   return Math.sign(value) * Math.round(Math.abs(value) * factor) / factor;
@@ -354,7 +352,7 @@ function normalizeAllInputs() {
   normalizePlainField($('hotAngle'), 1);
   rowsEl.querySelectorAll('.altitude-input').forEach(el => normalizePlainField(el));
 }
-function applyUnitType(type) {
+function applyUnitType(type, skipRenderId = null) {
   const def = UNIT_TYPES[type];
   const other = def.options.find(option => option !== units[type]);
   document.querySelectorAll(`.unit-toggle[data-unit="${type}"]`).forEach(button => {
@@ -372,7 +370,7 @@ function applyUnitType(type) {
       el.min = '0'; el.max = units.temp === 'f' ? '58' : '50'; el.step = '1';
     }
     if (type === 'temp' && id === 'hotTemperature') { el.min = '0'; el.max = units.temp === 'f' ? '122' : '50'; el.step = '1'; }
-    renderUnitField(id);
+    if (id !== skipRenderId) renderUnitField(id);
   }
   if (type === 'temp') {
     $('tempHint').textContent = 'Below zero by default; tap +/− to change the sign';
@@ -381,8 +379,18 @@ function applyUnitType(type) {
 function toggleUnit(type) {
   const def = UNIT_TYPES[type];
   units[type] = def.options.find(option => option !== units[type]);
-  try { localStorage.setItem('cold-altitude-unit-' + type, units[type]); } catch {}
   applyUnitType(type);
+}
+// QNH unit follows the first digit typed: 9xx/10xx/11xx can only be hPa,
+// 2x/3x (29.92 or 2992) can only be inHg. The toggle switches visibly and
+// the other page follows; the field being typed in is not re-rendered, so
+// the entry is never disturbed mid-typing.
+function autoDetectQnhUnit(id) {
+  const first = $(id).value.trim().charAt(0);
+  const target = first === '9' || first === '1' ? 'hpa' : first === '2' || first === '3' ? 'inhg' : null;
+  if (!target || target === units.qnh) return;
+  units.qnh = target;
+  applyUnitType('qnh', id);
 }
 function initUnitSystem() {
   for (const id of Object.keys(FIELD_UNIT_TYPE)) {
@@ -399,7 +407,10 @@ function initUnitSystem() {
     } else {
       el.dataset.canonical = '';
     }
-    el.addEventListener('input', () => syncCanonicalFromDisplay(id));
+    el.addEventListener('input', () => {
+      if (FIELD_UNIT_TYPE[id] === 'qnh') autoDetectQnhUnit(id);
+      syncCanonicalFromDisplay(id);
+    });
   }
   for (const type of Object.keys(UNIT_TYPES)) applyUnitType(type);
   document.querySelectorAll('.unit-toggle').forEach(button => {
