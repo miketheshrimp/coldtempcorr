@@ -29,7 +29,24 @@ let lastResults = null;
 
 function isMandatoryRowLabel(label) {
   const text = String(label).trim().toUpperCase();
-  return text === 'FAF' || text === 'DA/MDA' || text === 'MAP' || text === 'MISSED APPROACH POINT';
+  return text === 'DA/MDA' || text === 'MAP' || text === 'MISSED APPROACH POINT';
+}
+// Altitude row blur check: an active altitude below airport elevation is
+// certainly a typo (or the wrong elevation); above 22,000 ft MSL likewise —
+// that covers the highest procedure altitudes in normal operations (Lhasa
+// MSA tops out at 21,700 ft, Xining at 16,732 ft), so anything higher is
+// an extra zero.
+function checkAltitudeRow(input) {
+  const raw = input.value.trim();
+  if (raw === '') { checkBlurField(input.id, 'validation', null); return true; }
+  const value = Number(raw);
+  const elevation = Number($('elevation').value.trim());
+  let message = null;
+  if (!Number.isFinite(value) || value > 22000) message = 'Enter a procedure altitude no higher than 22,000 ft MSL.';
+  else if ($('elevation').value.trim() !== '' && Number.isFinite(elevation) && value < elevation) {
+    message = 'Each active procedure altitude must be at or above the airport elevation.';
+  }
+  return checkBlurField(input.id, 'validation', message);
 }
 function syncMandatoryRow(row) {
   const label = row.querySelector('.row-label').textContent;
@@ -71,6 +88,12 @@ function addAltitudeRow(label = '', altitude = '', active = String(altitude).tri
   altitudeInput.addEventListener('input', () => {
     toggle.checked = altitudeInput.value.trim() !== '';
     row.classList.toggle('is-disabled', !toggle.checked);
+    // Live typo guard only (prefix-safe); the below-elevation check waits
+    // for blur, since a half-typed altitude is below elevation on its way.
+    const value = Number(altitudeInput.value.trim());
+    checkBlurField(altitudeInput.id, 'validation',
+      altitudeInput.value.trim() !== '' && Number.isFinite(value) && value > 22000
+        ? 'Enter a procedure altitude no higher than 22,000 ft MSL.' : null);
   });
   row.classList.toggle('is-disabled', !toggle.checked);
   setupRowReordering(row);
@@ -143,7 +166,13 @@ function setupRowReordering(row) {
     row.style.top = `${pointerY - grabOffsetY}px`;
     if (pointerY < 70) window.scrollBy(0, -10);
     if (pointerY > window.innerHeight - 70) window.scrollBy(0, 10);
-    movePlaceholder(pointerX, pointerY);
+    // Insertion follows the dragged row's center, not the pointer: the
+    // handle sits at the row's right edge, so pointer-based insertion made
+    // right-column rows in the two-up phone layout refuse to move until
+    // dragged far left past the sibling midpoints.
+    const centerX = pointerX - grabOffsetX + row.offsetWidth / 2;
+    const centerY = pointerY - grabOffsetY + row.offsetHeight / 2;
+    movePlaceholder(centerX, centerY);
   };
 
   const finish = () => {
@@ -191,8 +220,24 @@ function escapeHtml(value) {
   return value.replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 }
 
-function updateRowCount() { $('rowCount').textContent = rowsEl.children.length; }
-function showValidation(message) { $('validation').textContent = message; $('validation').hidden = false; }
+// Cap the altitude rows at 12 total (8 standard + up to 4 added Fix rows):
+// a real procedure needs at most a few extra step-down fixes, and an
+// unbounded list only stretches the page and the results table.
+const MAX_ALTITUDE_ROWS = 12;
+function updateRowCount() {
+  $('rowCount').textContent = rowsEl.children.length;
+  const addButton = $('addRow');
+  const atCap = rowsEl.children.length >= MAX_ALTITUDE_ROWS;
+  addButton.disabled = atCap;
+  addButton.title = atCap ? 'Maximum 12 altitude rows' : '';
+}
+// A failed calculation also clears the previous results: leaving the last
+// successful numbers under an error banner invites reading stale values as
+// current (e.g. wind typed in m/s instead of knots, GS goes negative).
+function showValidation(message) {
+  $('validation').textContent = message; $('validation').hidden = false;
+  lastResults = null; $('emptyState').hidden = false; $('results').hidden = true;
+}
 function clearValidation() { $('validation').hidden = true; }
 // Wind input is angle + speed; the headwind component is derived, not typed.
 // angle = angle between wind direction and runway heading (0–180°):
@@ -221,12 +266,127 @@ function windPhraseFor(headwind) {
 // Wind angle/speed range checks, shared by both pages (the pages only differ
 // in how they show the message). Returns the message, or null when valid.
 // windSpeed/headwind are canonical knots; speedLimitKt/message follow the
-// displayed wind unit (103 m/s is 200.2 kt, so the m/s limit is not 200).
-function windRangeError(windAngle, windSpeed, headwind, speedLimitKt = 200, speedMessage = 'Enter a wind speed between 0 and 200 knots.') {
-  if (!Number.isFinite(windAngle) || windAngle < 0 || windAngle > 180) return 'Enter a wind angle between 0° and 180°.';
+// displayed wind unit (51 m/s is 99.1 kt, so the m/s limit is not 100).
+// Limits follow normal operations: approach IAS stays under 250 kt and
+// surface wind under 100 kt, so anything above is a typo.
+const WIND_ANGLE_ERROR = 'Enter a wind angle between 0° and 180°.';
+function windRangeError(windAngle, windSpeed, headwind, speedLimitKt = 100, speedMessage = 'Enter a wind speed between 0 and 100 knots.') {
+  if (!Number.isFinite(windAngle) || windAngle < 0 || windAngle > 180) return WIND_ANGLE_ERROR;
   if (!Number.isFinite(windSpeed) || windSpeed < 0 || windSpeed > speedLimitKt) return speedMessage;
   if (!Number.isFinite(headwind) || headwind < -speedLimitKt || headwind > speedLimitKt) return 'The calculated headwind component is out of range — check wind angle and speed.';
   return null;
+}
+// Live field validation: an out-of-range value is flagged the moment it is
+// typed (red ring on the box + the error banner), not only after Calculate.
+// Only checks that cannot false-alarm mid-typing run on input: typing a
+// valid value never passes through an invalid prefix for these fields
+// (angle 1/18/180, wind speed 2/20/100, elevation 1/15/150/1500/15000 are
+// all in range). Fields where a valid entry does pass through invalid
+// prefixes (QNH 1/10/101/1013, glide angle 0/0.5, an altitude still below
+// airport elevation while typing) are checked on blur instead. An empty
+// box is never a live error — required-ness is Calculate's job, and the
+// wind boxes restore their 0 default on blur. Returns true when usable.
+function markFieldLive(inputId, validationId, message) {
+  const el = $(inputId);
+  const invalid = Boolean(message);
+  el.closest('.input-shell, .altitude-wrap')?.classList.toggle('is-invalid', invalid);
+  if (invalid) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+  const banner = $(validationId);
+  if (invalid) { banner.textContent = message; banner.hidden = false; }
+  else if (!banner.hidden && banner.textContent === message) banner.hidden = true;
+  return !invalid;
+}
+function clearFieldMark(inputId) {
+  const el = $(inputId);
+  el.closest('.input-shell, .altitude-wrap')?.classList.remove('is-invalid');
+  el.removeAttribute('aria-invalid');
+  delete el.dataset.liveError;
+}
+function tempLiveError(id) {
+  if (['', '-', '.', '-.'].includes($(id).value.trim())) return null;
+  const canonical = getCanonical(id);
+  if (!Number.isFinite(canonical)) {
+    return id === 'temperature'
+      ? (units.temp === 'f' ? 'Airport temperature must be between 32°F and −58°F.' : 'Airport temperature must be between 0°C and −50°C.')
+      : (units.temp === 'f' ? 'OAT must be between −58°F and 122°F for this page (tap +/− for a below-zero OAT).' : 'OAT must be between −50°C and 50°C for this page (tap +/− for a below-zero OAT).');
+  }
+  if (id === 'temperature') {
+    return canonical > 0 || canonical < -50
+      ? (units.temp === 'f' ? 'Airport temperature must be between 32°F and −58°F.' : 'Airport temperature must be between 0°C and −50°C.')
+      : null;
+  }
+  return canonical < -50 || canonical > 50
+    ? (units.temp === 'f' ? 'OAT must be between −58°F and 122°F for this page (tap +/− for a below-zero OAT).' : 'OAT must be between −50°C and 50°C for this page (tap +/− for a below-zero OAT).')
+    : null;
+}
+function elevationLiveError(id) {
+  const raw = $(id).value.trim();
+  if (raw === '' || raw === '-') return null;
+  const value = Number(raw);
+  return !Number.isFinite(value) || value < -1500 || value > 15000
+    ? 'Enter a valid airport elevation between −1,500 and 15,000 ft MSL.' : null;
+}
+function iasLiveError(id) {
+  const raw = $(id).value.trim();
+  if (raw === '') return null;
+  const value = Number(raw);
+  // Only the top end is live: 0 is left to blur/Calculate so clearing and
+  // retyping never flashes an error.
+  return !Number.isFinite(value) || value > 250 ? 'Enter an IAS between 1 and 250 knots.' : null;
+}
+function windAngleLiveError(id) {
+  const raw = $(id).value.trim();
+  if (raw === '') return null;
+  const value = Number(raw);
+  return !Number.isFinite(value) || value < 0 || value > 180 ? WIND_ANGLE_ERROR : null;
+}
+function windSpeedLiveError(id) {
+  if (['', '-', '.', '-.'].includes($(id).value.trim())) return null;
+  const canonical = getCanonical(id);
+  if (!Number.isFinite(canonical)) {
+    return units.wind === 'ms' ? 'Enter a wind speed between 0 and 51 m/s.' : 'Enter a wind speed between 0 and 100 knots.';
+  }
+  const limitKt = units.wind === 'ms' ? 51 / KT_TO_MS : 100;
+  return canonical < 0 || canonical > limitKt
+    ? (units.wind === 'ms' ? 'Enter a wind speed between 0 and 51 m/s.' : 'Enter a wind speed between 0 and 100 knots.')
+    : null;
+}
+const LIVE_FIELDS = {
+  temperature: { banner: 'validation', check: () => tempLiveError('temperature') },
+  elevation: { banner: 'validation', check: () => elevationLiveError('elevation') },
+  coldIas: { banner: 'validation', check: () => iasLiveError('coldIas') },
+  coldWindAngle: { banner: 'validation', check: () => windAngleLiveError('coldWindAngle') },
+  coldWindSpeed: { banner: 'validation', check: () => windSpeedLiveError('coldWindSpeed') },
+  hotTemperature: { banner: 'hotValidation', check: () => tempLiveError('hotTemperature') },
+  hotElevation: { banner: 'hotValidation', check: () => elevationLiveError('hotElevation') },
+  hotIas: { banner: 'hotValidation', check: () => iasLiveError('hotIas') },
+  hotWindAngle: { banner: 'hotValidation', check: () => windAngleLiveError('hotWindAngle') },
+  hotWindSpeed: { banner: 'hotValidation', check: () => windSpeedLiveError('hotWindSpeed') }
+};
+function checkLiveField(inputId) {
+  const def = LIVE_FIELDS[inputId];
+  return checkBlurField(inputId, def.banner, def.check());
+}
+// Blur-only checks (valid entries pass through invalid prefixes, so these
+// must not run mid-typing).
+function qnhBlurError(id) {
+  if (['', '-', '.', '-.'].includes($(id).value.trim())) return null;
+  const canonical = getCanonical(id);
+  if (!Number.isFinite(canonical)) {
+    return units.qnh === 'inhg' ? 'Enter a QNH between 26.58 and 32.48 inHg.' : 'Enter a QNH between 900 and 1,100 hPa.';
+  }
+  return canonical < 900 || canonical > 1100
+    ? (units.qnh === 'inhg' ? 'Enter a QNH between 26.58 and 32.48 inHg.' : 'Enter a QNH between 900 and 1,100 hPa.')
+    : null;
+}
+function checkBlurField(inputId, validationId, message) {
+  const shown = message || $(inputId).dataset.liveError || null;
+  if (message) $(inputId).dataset.liveError = message; else delete $(inputId).dataset.liveError;
+  if (!message && shown) {
+    const banner = $(validationId);
+    if (!banner.hidden && banner.textContent === shown) banner.hidden = true;
+  }
+  return markFieldLive(inputId, validationId, message);
 }
 
 /* ---- Unit switches: wind m/s↔kt, QNH hPa↔inHg, temperature °C↔°F ----
@@ -373,7 +533,7 @@ function applyUnitType(type, skipRenderId = null) {
   });
   for (const id of def.fields) {
     const el = $(id);
-    if (type === 'wind') { el.min = '0'; el.max = units.wind === 'ms' ? '103' : '200'; el.step = '1'; }
+    if (type === 'wind') { el.min = '0'; el.max = units.wind === 'ms' ? '51' : '100'; el.step = '1'; }
     if (type === 'qnh') {
       if (units.qnh === 'inhg') { el.min = '26.58'; el.max = '32.48'; el.step = '0.01'; }
       else { el.min = '900'; el.max = '1100'; el.step = '1'; }
@@ -426,7 +586,10 @@ function initUnitSystem() {
   }
   for (const type of Object.keys(UNIT_TYPES)) applyUnitType(type);
   document.querySelectorAll('.unit-toggle').forEach(button => {
-    button.addEventListener('click', () => toggleUnit(button.dataset.unit));
+    button.addEventListener('click', () => {
+      toggleUnit(button.dataset.unit);
+      for (const id of Object.keys(LIVE_FIELDS)) checkLiveField(id);
+    });
   });
   // Integer rounding on blur (focusout bubbles, so altitude rows added
   // later are covered too); calculate() re-runs it for un-blurred edits.
@@ -437,7 +600,32 @@ function initUnitSystem() {
     if (FIELD_UNIT_TYPE[el.id]) normalizeUnitField(el.id);
     else if (INTEGER_FIELDS.includes(el.id) || el.classList.contains('altitude-input')) normalizePlainField(el);
     else if (el.id === 'hotAngle') normalizePlainField(el, 1);
+    // Rounding on blur can move a value back into range (180.4 -> 180),
+    // and clearing restores 0 — re-check so the red ring follows the value.
+    if (LIVE_FIELDS[el.id]) checkLiveField(el.id);
+    // Blur-only checks: QNH and the Hot glide angle pass through invalid
+    // prefixes while typing, IAS 0 is only judged once entry is finished.
+    if (el.id === 'coldQnh') checkBlurField('coldQnh', 'validation', qnhBlurError('coldQnh'));
+    if (el.id === 'hotQnh') checkBlurField('hotQnh', 'hotValidation', qnhBlurError('hotQnh'));
+    if (el.id === 'hotAngle') {
+      const raw = el.value.trim();
+      const value = Number(raw);
+      checkBlurField('hotAngle', 'hotValidation',
+        raw !== '' && (!Number.isFinite(value) || value < 0.5 || value > 6)
+          ? 'Enter a glide slope angle between 0.5° and 6°.' : null);
+    }
+    if (el.id === 'coldIas' || el.id === 'hotIas') {
+      const raw = el.value.trim();
+      const value = Number(raw);
+      if (raw !== '' && (!Number.isFinite(value) || value <= 0 || value > 250)) {
+        checkBlurField(el.id, LIVE_FIELDS[el.id].banner, 'Enter an IAS between 1 and 250 knots.');
+      }
+    }
+    if (el.classList.contains('altitude-input')) checkAltitudeRow(el);
   });
+  for (const id of Object.keys(LIVE_FIELDS)) {
+    $(id).addEventListener('input', () => checkLiveField(id));
+  }
   // iOS may restore field values after this script ran; pick up any unit
   // field that gained a value while its canonical slot is still empty.
   window.addEventListener('pageshow', event => {
@@ -512,22 +700,31 @@ function calculate() {
         altitude: Number(altitudeValue)
       };
     });
+  // The FAF + DA/MDA pair is only needed for the final-segment profile/VSI
+  // analysis. Correcting a single altitude (e.g. DA only, when radar
+  // vectored at an airport with no cold-temperature restriction threshold)
+  // must not require a FAF altitude — nor IAS/QNH/wind, which only feed
+  // the profile/VSI. Temperature + elevation + the altitude are enough.
+  const hasFaf = rows.some(r => /\bP?FAF\b/i.test(r.label));
+  const hasDa = rows.some(r => /\bMAP\b|missed approach point|DA\/MDA|\bDA\b|\bMDA\b/i.test(r.label));
+  const profileMode = hasFaf && hasDa;
   if (!tempValue) return showValidation('Enter the airport temperature.');
   if (!elevationValue) return showValidation('Enter the airport elevation.');
-  if (!qnhValue) return showValidation('Enter the QNH.');
-  if (!iasValue) return showValidation('Enter the indicated airspeed.');
+  if (profileMode && !qnhValue) return showValidation('Enter the QNH (needed for the FAF–DA/MDA profile and VSI).');
+  if (profileMode && !iasValue) return showValidation('Enter the indicated airspeed (needed for the FAF–DA/MDA profile and VSI).');
   if (!angleValue) return showValidation('Select the glide slope angle.');
   if (!Number.isFinite(temp) || temp > 0 || temp < -50) return showValidation(units.temp === 'f' ? 'Airport temperature must be between 32°F and −58°F.' : 'Airport temperature must be between 0°C and −50°C.');
   if (!Number.isFinite(elevation) || elevation < -1500 || elevation > 15000) return showValidation('Enter a valid airport elevation between −1,500 and 15,000 ft MSL.');
-  if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showValidation(units.qnh === 'inhg' ? 'Enter a QNH between 26.58 and 32.48 inHg.' : 'Enter a QNH between 900 and 1,100 hPa.');
-  if (!Number.isFinite(ias) || ias <= 0 || ias > 600) return showValidation('Enter an IAS between 1 and 600 knots.');
+  if (profileMode && (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100)) return showValidation(units.qnh === 'inhg' ? 'Enter a QNH between 26.58 and 32.48 inHg.' : 'Enter a QNH between 900 and 1,100 hPa.');
+  if (profileMode && (!Number.isFinite(ias) || ias <= 0 || ias > 250)) return showValidation('Enter an IAS between 1 and 250 knots.');
   const windErr = units.wind === 'ms'
-    ? windRangeError(windAngle, windSpeed, headwind, 103 / KT_TO_MS, 'Enter a wind speed between 0 and 103 m/s.')
+    ? windRangeError(windAngle, windSpeed, headwind, 51 / KT_TO_MS, 'Enter a wind speed between 0 and 51 m/s.')
     : windRangeError(windAngle, windSpeed, headwind);
-  if (windErr) return showValidation(windErr);
+  if (profileMode && windErr) { checkLiveField('coldWindAngle'); return showValidation(windErr); }
   if (!Number.isFinite(angleDeg) || angleDeg < 2.8 || angleDeg > 3.5) return showValidation('Select a glide slope angle between 2.8° and 3.5°.');
-  if (!rows.length) return showValidation('Switch on at least one altitude entry. Active FAF and DA/MDA rows are required for the final-segment analysis.');
+  if (!rows.length) return showValidation('Enter at least one altitude to correct — DA/MDA on its own is enough. Add FAF as well for the final-segment profile and VSI.');
   if (rows.some(r => !r.altitudeValue || !Number.isFinite(r.altitude))) return showValidation('Enter a published altitude for every active row.');
+  if (rows.some(r => r.altitude > 22000)) return showValidation('Enter a procedure altitude no higher than 22,000 ft MSL.');
   if (rows.some(r => r.altitude < elevation)) return showValidation('Each active procedure altitude must be at or above the airport elevation.');
 
   const computed = rows.map(r => {
@@ -537,7 +734,12 @@ function calculate() {
   });
   const faf = computed.find(r => /\bP?FAF\b/i.test(r.label));
   const map = computed.find(r => /\bMAP\b|missed approach point|DA\/MDA|\bDA\b|\bMDA\b/i.test(r.label));
-  if (!faf || !map) return showValidation('Label one altitude FAF and one altitude DA/MDA (or MAP / “Missed approach point”).');
+  if (!profileMode) {
+    // Corrections-only result: no FAF–DA/MDA pair, so no profile/VSI.
+    lastResults = { temp, elevation, qnh, ias, headwind, windAngle, windSpeed, angleDeg, computed, profileMode: false };
+    renderResults(lastResults);
+    return;
+  }
   const publishedDrop = faf.height - map.height;
   if (publishedDrop <= 0) return showValidation('The FAF altitude must be higher than the DA/MDA altitude.');
   const trueDrop = faf.trueUncorrected - map.trueUncorrected;
@@ -558,13 +760,25 @@ function calculate() {
   const indicatedVs = actualVs / layerScale;
   const samePathIndicatedVs = standardVs / layerScale;
   const windPhrase = windPhraseFor(headwind);
-  lastResults = { temp, elevation, qnh, ias, tas, headwind, windAngle, windSpeed, windPhrase, angleDeg, gradient, groundspeed, computed, faf, map, publishedDrop, trueDrop, segmentDistanceFt, actualGradient, standardAngle, actualAngle, standardVs, actualVs, layerScale, indicatedVs, samePathIndicatedVs };
+  lastResults = { temp, elevation, qnh, ias, tas, headwind, windAngle, windSpeed, windPhrase, angleDeg, gradient, groundspeed, computed, faf, map, publishedDrop, trueDrop, segmentDistanceFt, actualGradient, standardAngle, actualAngle, standardVs, actualVs, layerScale, indicatedVs, samePathIndicatedVs, profileMode: true };
   renderResults(lastResults);
 }
 
 function renderResults(data) {
   $('emptyState').hidden = true;
   $('results').hidden = false;
+  const profile = data.profileMode !== false;
+  $('vsiExplainer').hidden = !profile;
+  $('summaryGrid').hidden = !profile;
+  $('chartCard').hidden = !profile;
+  if (!profile) {
+    $('resultsBody').innerHTML = data.computed.map(r => `<tr><td>${escapeHtml(displayPointLabel(r.label))}</td><td>${formatFt(r.altitude)}</td><td>+${Math.round(r.correction)} ft</td><td><strong>${formatCorrectedAltitude(r)}</strong></td></tr>`).join('');
+    const extrapolatedOnly = data.computed.some(r => r.height > 5000);
+    $('methodNote').innerHTML = `<strong>Calculation note:</strong> Altitude corrections only — no FAF + DA/MDA pair was entered, so the final-segment profile and VSI analysis is skipped (correcting DA/MDA on its own, e.g. when radar vectored, needs only temperature, elevation and the DA/MDA altitude). Values are interpolated from the FAA/ICAO table and shown to the nearest foot.${extrapolatedOnly ? ' One or more points exceed 5,000 ft AAE; those values use a linear extension of the final table interval, which the FAA permits as an optional extrapolation method.' : ''} Operational guidance always takes precedence.`;
+    $('chartNarrative').textContent = '';
+    if (window.innerWidth >= 641 && window.innerWidth < 1000) $('results').scrollIntoView({behavior: 'smooth', block: 'start'});
+    return;
+  }
   $('actualGradient').textContent = `${data.actualAngle.toFixed(2)}°`;
   $('shallowerBy').textContent = `${data.actualAngle.toFixed(2)}° · ${(data.standardAngle - data.actualAngle).toFixed(2)}° shallower`;
   $('standardVs').textContent = `${Math.round(data.standardVs)} fpm`;
@@ -657,7 +871,10 @@ function setMode(mode) {
     $('heroCopy').textContent = 'Calculate indicated altitude corrections and visualize how an uncompensated 3° barometric descent becomes shallower in below-zero conditions.';
   }
 }
-function showHotValidation(message) { $('hotValidation').textContent = message; $('hotValidation').hidden = false; }
+function showHotValidation(message) {
+  $('hotValidation').textContent = message; $('hotValidation').hidden = false;
+  $('hotEmptyState').hidden = false; $('hotResults').hidden = true;
+}
 function clearHotValidation() { $('hotValidation').hidden = true; }
 // Sign toggles: iOS numeric keyboards have no minus key, so the sign lives on a
 // button, not in the typed number. Hot OAT takes a magnitude (0 and up) and the
@@ -666,12 +883,12 @@ function clearHotValidation() { $('hotValidation').hidden = true; }
 // there is no headwind toggle any more.
 let hotTempNegative = false;
 function syncHotTempSign() { const b = $('hotTempSign'); b.textContent = hotTempNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(hotTempNegative)); }
-$('hotTempSign').addEventListener('click', () => { hotTempNegative = !hotTempNegative; syncHotTempSign(); syncCanonicalFromDisplay('hotTemperature'); });
+$('hotTempSign').addEventListener('click', () => { hotTempNegative = !hotTempNegative; syncHotTempSign(); syncCanonicalFromDisplay('hotTemperature'); checkLiveField('hotTemperature'); });
 // Cold temperature sign: below zero by default, no auto-negate — the
 // pilot sets the sign explicitly with the +/− button.
 let coldTempNegative = true;
 function syncColdTempSign() { const b = $('coldTempSign'); b.textContent = coldTempNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(coldTempNegative)); }
-$('coldTempSign').addEventListener('click', () => { coldTempNegative = !coldTempNegative; syncColdTempSign(); syncCanonicalFromDisplay('temperature'); });
+$('coldTempSign').addEventListener('click', () => { coldTempNegative = !coldTempNegative; syncColdTempSign(); syncCanonicalFromDisplay('temperature'); checkLiveField('temperature'); });
 function calculateHot() {
   clearHotValidation();
   normalizeAllInputs();
@@ -698,11 +915,11 @@ function calculateHot() {
   if (!Number.isFinite(oat) || oat < -50 || oat > 50) return showHotValidation(units.temp === 'f' ? 'OAT must be between −58°F and 122°F for this page (tap +/− for a below-zero OAT).' : 'OAT must be between −50°C and 50°C for this page (tap +/− for a below-zero OAT).');
   if (!Number.isFinite(elevation) || elevation < -1500 || elevation > 15000) return showHotValidation('Enter a valid airport elevation between −1,500 and 15,000 ft MSL.');
   if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showHotValidation(units.qnh === 'inhg' ? 'Enter a QNH between 26.58 and 32.48 inHg.' : 'Enter a QNH between 900 and 1,100 hPa.');
-  if (!Number.isFinite(ias) || ias <= 0 || ias > 600) return showHotValidation('Enter an IAS between 1 and 600 knots.');
+  if (!Number.isFinite(ias) || ias <= 0 || ias > 250) return showHotValidation('Enter an IAS between 1 and 250 knots.');
   const windErr = units.wind === 'ms'
-    ? windRangeError(windAngle, windSpeed, headwind, 103 / KT_TO_MS, 'Enter a wind speed between 0 and 103 m/s.')
+    ? windRangeError(windAngle, windSpeed, headwind, 51 / KT_TO_MS, 'Enter a wind speed between 0 and 51 m/s.')
     : windRangeError(windAngle, windSpeed, headwind);
-  if (windErr) return showHotValidation(windErr);
+  if (windErr) { checkLiveField('hotWindAngle'); return showHotValidation(windErr); }
   if (!Number.isFinite(angleDeg) || angleDeg < 0.5 || angleDeg > 6) return showHotValidation('Enter a glide slope angle between 0.5° and 6°.');
   // Groundspeed, calculated (not entered): IAS -> TAS -> GS, shared model
   // (see aeroConditions). Station pressure p from QNH and elevation using the
@@ -751,11 +968,11 @@ $('modeHot').addEventListener('click', () => setMode('hot'));
 $('calculateHot').addEventListener('click', calculateHot);
 // Example/reset values are canonical (35°C, 1013 hPa, 10 kt); setCanonical
 // renders them in whichever unit is currently displayed.
-$('loadHotExample').addEventListener('click', () => { setCanonical('hotTemperature', 35); $('hotElevation').value = 5000; setCanonical('hotQnh', 1013); $('hotIas').value = 140; $('hotWindAngle').value = 0; setCanonical('hotWindSpeed', 10); $('hotAngle').value = 3; clearHotValidation(); });
+$('loadHotExample').addEventListener('click', () => { setCanonical('hotTemperature', 35); $('hotElevation').value = 5000; setCanonical('hotQnh', 1013); $('hotIas').value = 140; $('hotWindAngle').value = 0; setCanonical('hotWindSpeed', 10); $('hotAngle').value = 3; ['hotTemperature','hotElevation','hotIas','hotWindAngle','hotWindSpeed','hotQnh','hotAngle'].forEach(clearFieldMark); clearHotValidation(); });
 $('clearHot').addEventListener('click', () => {
   setCanonical('hotTemperature', null); $('hotElevation').value = ''; setCanonical('hotQnh', 1013);
   $('hotIas').value = ''; $('hotWindAngle').value = 0; setCanonical('hotWindSpeed', 0); $('hotAngle').value = 3;
-  clearHotValidation(); $('hotEmptyState').hidden = false; $('hotResults').hidden = true;
+  ['hotTemperature','hotElevation','hotIas','hotWindAngle','hotWindSpeed','hotQnh','hotAngle'].forEach(clearFieldMark); clearHotValidation(); $('hotEmptyState').hidden = false; $('hotResults').hidden = true;
 });
 $('printHotResults').addEventListener('click', () => window.print());
 
@@ -869,6 +1086,7 @@ syncThemeControl();
 // Added rows get an automatic name (labels are fixed text, not editable):
 // the first unused "Fix N".
 $('addRow').addEventListener('click', () => {
+  if (rowsEl.children.length >= MAX_ALTITUDE_ROWS) return;
   const used = new Set([...rowsEl.querySelectorAll('.row-label')].map(el => el.textContent.trim()));
   let n = 1;
   while (used.has(`Fix ${n}`)) n++;
@@ -887,12 +1105,12 @@ document.addEventListener('focusin', event => {
   }
 });
 $('loadExample').addEventListener('click', () => {
-  setCanonical('temperature', -20); $('elevation').value = 1200; setCanonical('coldQnh', 1013); $('coldIas').value = 135; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 10); $('coldAngle').value = '3.0'; rebuildRows(exampleRows); clearValidation();
+  setCanonical('temperature', -20); $('elevation').value = 1200; setCanonical('coldQnh', 1013); $('coldIas').value = 135; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 10); $('coldAngle').value = '3.0'; rebuildRows(exampleRows); ['temperature','elevation','coldIas','coldWindAngle','coldWindSpeed','coldQnh'].forEach(clearFieldMark); clearValidation();
 });
 $('clearCold').addEventListener('click', () => {
   setCanonical('temperature', null); $('elevation').value = ''; setCanonical('coldQnh', 1013); $('coldIas').value = ''; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 0); $('coldAngle').value = '3.0';
   rebuildRows(initialRows);
-  clearValidation(); lastResults = null; $('emptyState').hidden = false; $('results').hidden = true;
+  ['temperature','elevation','coldIas','coldWindAngle','coldWindSpeed','coldQnh'].forEach(clearFieldMark); clearValidation(); lastResults = null; $('emptyState').hidden = false; $('results').hidden = true;
 });
 $('printResults').addEventListener('click', () => window.print());
 // Resize redraw is throttled through requestAnimationFrame: dragging a split
@@ -902,7 +1120,7 @@ $('printResults').addEventListener('click', () => window.print());
 // latest frame redraws.
 let resizeRaf = 0;
 window.addEventListener('resize', () => {
-  if (!lastResults) return;
+  if (!lastResults || lastResults.profileMode === false) return;
   cancelAnimationFrame(resizeRaf);
   resizeRaf = requestAnimationFrame(() => drawChart(lastResults));
 });
