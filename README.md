@@ -1,6 +1,6 @@
 # Temperature & Descent Calculator — 温度与下降计算器
 
-**Version 1.4.0 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
+**Version 1.4.1 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
 
 > [!CAUTION]
 > This is a planning and educational tool, not approved navigation equipment. Always follow the current procedure, applicable authority guidance, aircraft and operator limitations, chart notes, and ATC instructions. Independently verify every operational value before use.
@@ -63,6 +63,7 @@ The app has two modes, switched at the top of the page: **Cold correction** (低
 - v1.3.8 单位开关改为双段显示（两个单位都展示，选中的加深加粗突出）；inHg 模式下输入 2992 自动按 29.92 理解。
 - v1.3.9 Cold 温度取消自动变负数，改为输入框前 +/− 开关（默认负数），与 Hot 页一致。
 - v1.4.0 修正海压按首位数字自动识别单位（9/1 开头按 hPa，2/3 开头按 inHg，开关同步切换）；温度每次打开默认 °C；正负号开关带颜色（负蓝、正红）提醒注意符号。风速、修正海压同样每次打开回到默认（m/s、hPa），单位选择不跨次记住。
+- v1.4.1 风向风速默认 0（必填框保留，清空后自动恢复显示 0，不留空）；inHg 始终显示四位数字（29.90 不省略末尾 0）。
 
 ### 本地运行
 
@@ -126,6 +127,7 @@ Worked example (the app's built-in example): OAT 35°C, elevation 5,000 ft, IAS 
 - v1.3.8 unit switches show both units as a segmented control with the selected one filled and bold; in inHg mode, typing 2992 is read as 29.92.
 - v1.3.9 Cold temperature no longer auto-negates; a +/− switch in front of the field carries the sign (below zero by default), matching the Hot page.
 - v1.4.0 QNH unit auto-detected from the first digit typed (9/1 = hPa, 2/3 = inHg, switch follows visibly); temperature always starts in °C; sign switches are coloured (blue below zero, red above) so the sign stands out. Wind and QNH likewise return to their defaults (m/s, hPa) on every load — unit choices are not remembered between sessions.
+- v1.4.1 wind angle and speed default to 0 (required boxes kept; clearing one restores 0 instead of leaving it blank); inHg always displays four digits (29.90 keeps its trailing zero).
 
 ### Run locally
 

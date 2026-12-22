@@ -112,7 +112,7 @@
           <label class="field">
             <span>Wind angle to runway</span>
             <div class="input-shell mandatory-shell">
-              <input id="coldWindAngle" name="coldWindAngle" autocomplete="off" type="number" inputmode="decimal" min="0" max="180" step="1" placeholder="—">
+              <input id="coldWindAngle" name="coldWindAngle" autocomplete="off" type="number" inputmode="decimal" min="0" max="180" step="1" value="0" placeholder="0">
               <b>°</b>
             </div>
             <small>Angle between wind and runway: 0° = headwind, 90° = crosswind, 180° = tailwind</small>
@@ -120,7 +120,7 @@
           <label class="field">
             <span>Wind speed</span>
             <div class="input-shell mandatory-shell">
-              <input id="coldWindSpeed" name="coldWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="103" step="1" placeholder="—">
+              <input id="coldWindSpeed" name="coldWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="103" step="1" value="0" placeholder="0">
               <button type="button" class="unit-toggle" data-unit="wind" aria-label="Wind speed unit m/s — switch to knots"><span class="unit-opt is-active" data-opt="ms">m/s</span><span class="unit-opt" data-opt="kt">kt</span></button>
             </div>
             <small>Headwind component is calculated: speed × cos(angle)</small>
@@ -296,7 +296,7 @@
           <label class="field">
             <span>Wind angle to runway</span>
             <div class="input-shell">
-              <input id="hotWindAngle" name="hotWindAngle" autocomplete="off" type="number" inputmode="decimal" min="0" max="180" step="1" placeholder="—">
+              <input id="hotWindAngle" name="hotWindAngle" autocomplete="off" type="number" inputmode="decimal" min="0" max="180" step="1" value="0" placeholder="0">
               <b>°</b>
             </div>
             <small>Angle between wind and runway: 0° = headwind, 90° = crosswind, 180° = tailwind</small>
@@ -304,7 +304,7 @@
           <label class="field">
             <span>Wind speed</span>
             <div class="input-shell">
-              <input id="hotWindSpeed" name="hotWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="103" step="1" placeholder="—">
+              <input id="hotWindSpeed" name="hotWindSpeed" autocomplete="off" type="number" inputmode="decimal" min="0" max="103" step="1" value="0" placeholder="0">
               <button type="button" class="unit-toggle" data-unit="wind" aria-label="Wind speed unit m/s — switch to knots"><span class="unit-opt is-active" data-opt="ms">m/s</span><span class="unit-opt" data-opt="kt">kt</span></button>
             </div>
             <small>Headwind component is calculated: speed × cos(angle). Groundspeed is calculated, not entered.</small>
@@ -408,9 +408,9 @@
 
   <footer>
     <span>Temperature &amp; Descent Calculator</span>
-    <span>Version 1.4.0 · Works offline after first successful load</span>
+    <span>Version 1.4.1 · Works offline after first successful load</span>
   </footer>
 
-  <script src="app.js?v=1.4.0" defer></script>
+  <script src="app.js?v=1.4.1" defer></script>
 </body>
 </html>

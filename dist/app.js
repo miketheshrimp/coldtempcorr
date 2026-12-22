@@ -300,6 +300,9 @@ function renderUnitField(id) {
     if (id === 'hotTemperature') { hotTempNegative = display < 0; syncHotTempSign(); }
     else { coldTempNegative = display <= 0; syncColdTempSign(); }
     el.value = String(roundHalfAway(Math.abs(display)));
+  } else if (FIELD_UNIT_TYPE[id] === 'qnh' && units.qnh === 'inhg') {
+    // inHg always shows four digits: 29.90, never 29.9.
+    el.value = roundHalfAway(display, 2).toFixed(2);
   } else {
     el.value = String(roundHalfAway(display, unitDecimals(FIELD_UNIT_TYPE[id])));
   }
@@ -334,8 +337,10 @@ function normalizeUnitField(id) {
   if (rounded !== display || display !== rawDisplay) {
     el.dataset.canonical = String(displayToCanonical(FIELD_UNIT_TYPE[id], rounded));
     renderUnitField(id);
-  } else if (el.value.trim() !== String(id === 'hotTemperature' || id === 'temperature' ? Math.abs(rounded) : rounded)) {
-    renderUnitField(id); // tidy formatting only ("10.0" -> "10"), canonical untouched
+  } else if (el.value.trim() !== (FIELD_UNIT_TYPE[id] === 'qnh' && units.qnh === 'inhg'
+      ? rounded.toFixed(2)
+      : String(id === 'hotTemperature' || id === 'temperature' ? Math.abs(rounded) : rounded))) {
+    renderUnitField(id); // tidy formatting only ("10.0" -> "10", "29.9" -> "29.90"), canonical untouched
   }
 }
 const INTEGER_FIELDS = ['elevation', 'coldIas', 'coldWindAngle', 'hotElevation', 'hotIas', 'hotWindAngle'];
@@ -346,7 +351,14 @@ function normalizePlainField(el, decimals = 0) {
   if (!Number.isFinite(value)) return;
   el.value = String(roundHalfAway(value, decimals));
 }
+// Wind angle/speed are required fields that default to calm: clearing one
+// puts 0 back on blur instead of leaving it blank.
+function restoreWindDefaults() {
+  for (const id of ['coldWindAngle', 'hotWindAngle']) if ($(id).value.trim() === '') $(id).value = '0';
+  for (const id of ['coldWindSpeed', 'hotWindSpeed']) if ($(id).value.trim() === '') setCanonical(id, 0);
+}
 function normalizeAllInputs() {
+  restoreWindDefaults();
   for (const id of Object.keys(FIELD_UNIT_TYPE)) normalizeUnitField(id);
   for (const id of INTEGER_FIELDS) normalizePlainField($(id));
   normalizePlainField($('hotAngle'), 1);
@@ -421,6 +433,7 @@ function initUnitSystem() {
   document.addEventListener('focusout', event => {
     const el = event.target;
     if (!(el instanceof HTMLInputElement)) return;
+    if (['coldWindAngle', 'hotWindAngle', 'coldWindSpeed', 'hotWindSpeed'].includes(el.id)) restoreWindDefaults();
     if (FIELD_UNIT_TYPE[el.id]) normalizeUnitField(el.id);
     else if (INTEGER_FIELDS.includes(el.id) || el.classList.contains('altitude-input')) normalizePlainField(el);
     else if (el.id === 'hotAngle') normalizePlainField(el, 1);
@@ -485,8 +498,8 @@ function calculate() {
   const elevation = Number(elevationValue);
   const qnh = getCanonical('coldQnh');
   const ias = Number(iasValue);
-  const windAngle = Number(windAngleValue);
-  const windSpeed = getCanonical('coldWindSpeed');
+  const windAngle = windAngleValue === '' ? 0 : Number(windAngleValue);
+  const windSpeed = windSpeedValue === '' ? 0 : getCanonical('coldWindSpeed');
   const headwind = headwindFromWind(windSpeed, windAngle);
   const angleDeg = Number(angleValue);
   const rows = [...rowsEl.querySelectorAll('.altitude-row')]
@@ -503,8 +516,6 @@ function calculate() {
   if (!elevationValue) return showValidation('Enter the airport elevation.');
   if (!qnhValue) return showValidation('Enter the QNH.');
   if (!iasValue) return showValidation('Enter the indicated airspeed.');
-  if (windAngleValue === '') return showValidation('Enter the wind angle to the runway (0° = headwind, 90° = crosswind, 180° = tailwind).');
-  if (windSpeedValue === '') return showValidation('Enter the wind speed (0 if calm).');
   if (!angleValue) return showValidation('Select the glide slope angle.');
   if (!Number.isFinite(temp) || temp > 0 || temp < -50) return showValidation(units.temp === 'f' ? 'Airport temperature must be between 32°F and −58°F.' : 'Airport temperature must be between 0°C and −50°C.');
   if (!Number.isFinite(elevation) || elevation < -1500 || elevation > 15000) return showValidation('Enter a valid airport elevation between −1,500 and 15,000 ft MSL.');
@@ -675,16 +686,14 @@ function calculateHot() {
   const elevation = Number(elevValue);
   const qnh = getCanonical('hotQnh');
   const ias = Number(iasValue);
-  const windAngle = Number(windAngleValue);
-  const windSpeed = getCanonical('hotWindSpeed');
+  const windAngle = windAngleValue === '' ? 0 : Number(windAngleValue);
+  const windSpeed = windSpeedValue === '' ? 0 : getCanonical('hotWindSpeed');
   const headwind = headwindFromWind(windSpeed, windAngle);
   const angleDeg = Number(angleValue);
   if (!oatValue) return showHotValidation('Enter the outside air temperature.');
   if (!elevValue) return showHotValidation('Enter the airport elevation.');
   if (!qnhValue) return showHotValidation('Enter the QNH.');
   if (!iasValue) return showHotValidation('Enter the indicated airspeed.');
-  if (windAngleValue === '') return showHotValidation('Enter the wind angle to the runway (0° = headwind, 90° = crosswind, 180° = tailwind).');
-  if (windSpeedValue === '') return showHotValidation('Enter the wind speed (0 if calm).');
   if (!angleValue) return showHotValidation('Enter the glide slope angle.');
   if (!Number.isFinite(oat) || oat < -50 || oat > 50) return showHotValidation(units.temp === 'f' ? 'OAT must be between −58°F and 122°F for this page (tap +/− for a below-zero OAT).' : 'OAT must be between −50°C and 50°C for this page (tap +/− for a below-zero OAT).');
   if (!Number.isFinite(elevation) || elevation < -1500 || elevation > 15000) return showHotValidation('Enter a valid airport elevation between −1,500 and 15,000 ft MSL.');
@@ -745,7 +754,7 @@ $('calculateHot').addEventListener('click', calculateHot);
 $('loadHotExample').addEventListener('click', () => { setCanonical('hotTemperature', 35); $('hotElevation').value = 5000; setCanonical('hotQnh', 1013); $('hotIas').value = 140; $('hotWindAngle').value = 0; setCanonical('hotWindSpeed', 10); $('hotAngle').value = 3; clearHotValidation(); });
 $('clearHot').addEventListener('click', () => {
   setCanonical('hotTemperature', null); $('hotElevation').value = ''; setCanonical('hotQnh', 1013);
-  $('hotIas').value = ''; $('hotWindAngle').value = ''; setCanonical('hotWindSpeed', null); $('hotAngle').value = 3;
+  $('hotIas').value = ''; $('hotWindAngle').value = 0; setCanonical('hotWindSpeed', 0); $('hotAngle').value = 3;
   clearHotValidation(); $('hotEmptyState').hidden = false; $('hotResults').hidden = true;
 });
 $('printHotResults').addEventListener('click', () => window.print());
@@ -881,7 +890,7 @@ $('loadExample').addEventListener('click', () => {
   setCanonical('temperature', -20); $('elevation').value = 1200; setCanonical('coldQnh', 1013); $('coldIas').value = 135; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 10); $('coldAngle').value = '3.0'; rebuildRows(exampleRows); clearValidation();
 });
 $('clearCold').addEventListener('click', () => {
-  setCanonical('temperature', null); $('elevation').value = ''; setCanonical('coldQnh', 1013); $('coldIas').value = ''; $('coldWindAngle').value = ''; setCanonical('coldWindSpeed', null); $('coldAngle').value = '3.0';
+  setCanonical('temperature', null); $('elevation').value = ''; setCanonical('coldQnh', 1013); $('coldIas').value = ''; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 0); $('coldAngle').value = '3.0';
   rebuildRows(initialRows);
   clearValidation(); lastResults = null; $('emptyState').hidden = false; $('results').hidden = true;
 });
