@@ -147,7 +147,7 @@ h1 em { color: var(--accent-2); font-style: normal; font-weight: 400; }
 .step { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 50%; border: 1px solid currentColor; font-size: 10px; opacity: .62; }
 .text-button, .icon-button { border: 0; background: transparent; color: inherit; }
 .text-button { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; background: transparent; color: inherit; }
-.conditions-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 28px 0 42px; border-bottom: 1px solid var(--form-line); }
+.conditions-grid { display: grid; grid-template-columns: 1.3fr 0.75fr 1fr; gap: 12px; padding: 28px 0 42px; border-bottom: 1px solid var(--form-line); }
 .field > span { display: block; font-size: 12px; font-weight: 750; margin-bottom: 9px; }
 .field small { color: var(--form-muted); display: block; font-size: 10px; margin-top: 7px; }
 .input-shell { min-height: 58px; display: flex; align-items: center; background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 12px; transition: .2s ease; }
@@ -267,7 +267,7 @@ body, .topbar, .input-panel, .results-panel, .input-shell, .row-input, .summary-
 .mode-switch { max-width: 1440px; margin: 0 auto 18px; padding: 0 4vw; display: flex; gap: 8px; }
 .mode-button { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 10px 18px; font-weight: 700; font-size: 13px; }
 .mode-button.is-active { background: var(--accent); color: var(--ink); border-color: var(--accent); }
-.hot-conditions-grid { grid-template-columns: repeat(3, 1fr); }
+.hot-conditions-grid { grid-template-columns: 1.3fr 0.75fr 1fr; }
 .hot-summary-grid { grid-template-columns: 1fr 1fr 1fr; }
 /* DA-only descent-rate strip: GS + standard VS + target VSI in one row. */
 .vs-strip { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 10px; margin-top: 10px; }
@@ -328,7 +328,7 @@ html[data-theme="day"] .mandatory-note { color: #8a6400; }
 :where(html.phone-layout) .step { width: 23px; height: 23px; font-size: 8px; }
 :where(html.phone-layout) .panel-heading > div, :where(html.phone-layout) .altitude-heading > div { gap: 7px; }
 :where(html.phone-layout) .text-button { font-size: 11px; padding: 5px 10px; }
-:where(html.phone-layout) .conditions-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; padding: 7px 0 8px; }
+:where(html.phone-layout) .conditions-grid { grid-template-columns: minmax(0,1.3fr) minmax(0,0.75fr) minmax(0,1fr); gap: 6px; padding: 7px 0 8px; }
 :where(html.phone-layout) .field > span { margin-bottom: 4px; font-size: 9px; white-space: nowrap; }
 :where(html.phone-layout) .field small, :where(html.phone-layout) .segment-hint, :where(html.phone-layout) .column-labels { display: none; }
 :where(html.phone-layout) .input-shell { min-height: 38px; border-radius: 9px; }
@@ -466,7 +466,7 @@ html[data-theme="day"] .mandatory-note { color: #8a6400; }
 /* Real phone only for the trailing blocks. */
 @media (max-width: 640px) {
   .mode-button { padding: 7px 13px; font-size: 11px; }
-  .hot-conditions-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .hot-conditions-grid { grid-template-columns: minmax(0,1.3fr) minmax(0,0.75fr) minmax(0,1fr); }
   .hot-summary-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
   #hotResults { overflow-y: auto; }
   .hot-table .table-title { flex-wrap: wrap; gap: 4px; }

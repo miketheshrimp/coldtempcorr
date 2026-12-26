@@ -86,13 +86,12 @@
             <small id="tempHint">Below zero by default; tap +/− to change the sign</small>
           </label>
           <label class="field">
-            <span>Airport elevation</span>
-            <div class="input-shell mandatory-shell">
-              <button id="coldElevSign" class="sign-toggle" type="button" aria-pressed="false" aria-label="Toggle positive or negative elevation">+</button>
-              <input id="elevation" name="elevation" autocomplete="off" type="number" inputmode="numeric" min="0" max="15000" step="1" placeholder="—">
-              <b>ft MSL</b>
+            <span>IAS</span>
+            <div class="input-shell">
+              <input id="coldIas" name="coldIas" autocomplete="off" type="number" inputmode="decimal" min="1" max="250" step="1" placeholder="—">
+              <b>kt</b>
             </div>
-            <small>Elevation of altimeter source</small>
+            <small>IAS on the final segment — only needed with FAF + DA/MDA for profile/VSI</small>
           </label>
           <label class="field">
             <span>QNH</span>
@@ -103,15 +102,16 @@
             <small>Local sea-level pressure. Affects air density and therefore TAS.</small>
           </label>
           <label class="field">
-            <span>Indicated airspeed</span>
-            <div class="input-shell">
-              <input id="coldIas" name="coldIas" autocomplete="off" type="number" inputmode="decimal" min="1" max="250" step="1" placeholder="—">
-              <b>kt</b>
+            <span>Airport elevation</span>
+            <div class="input-shell mandatory-shell">
+              <button id="coldElevSign" class="sign-toggle" type="button" aria-pressed="false" aria-label="Toggle positive or negative elevation">+</button>
+              <input id="elevation" name="elevation" autocomplete="off" type="number" inputmode="numeric" min="0" max="15000" step="1" placeholder="—">
+              <b>ft MSL</b>
             </div>
-            <small>IAS on the final segment — only needed with FAF + DA/MDA for profile/VSI</small>
+            <small>Elevation of altimeter source</small>
           </label>
           <label class="field">
-            <span>Wind angle to runway</span>
+            <span>Wind angle</span>
             <div class="input-shell">
               <input id="coldWindAngle" name="coldWindAngle" autocomplete="off" type="number" inputmode="decimal" min="0" max="180" step="1" value="0" placeholder="0">
               <b>°</b>
@@ -288,13 +288,12 @@
             <small>OAT, e.g. airport or current OAT. Tap +/− for a below-zero OAT.</small>
           </label>
           <label class="field">
-            <span>Airport elevation</span>
+            <span>IAS</span>
             <div class="input-shell">
-              <button id="hotElevSign" class="sign-toggle" type="button" aria-pressed="false" aria-label="Toggle positive or negative elevation">+</button>
-              <input id="hotElevation" name="hotElevation" autocomplete="off" type="number" inputmode="numeric" min="0" max="15000" step="1" placeholder="—">
-              <b>ft MSL</b>
+              <input id="hotIas" name="hotIas" autocomplete="off" type="number" inputmode="decimal" min="1" max="250" step="1" placeholder="—">
+              <b>kt</b>
             </div>
-            <small>Elevation of altimeter source. ISA temperature falls about 1.98°C per 1,000 ft.</small>
+            <small>IAS on the final segment</small>
           </label>
           <label class="field">
             <span>QNH</span>
@@ -305,15 +304,16 @@
             <small>Local sea-level pressure. Affects air density and therefore TAS.</small>
           </label>
           <label class="field">
-            <span>Indicated airspeed</span>
+            <span>Airport elevation</span>
             <div class="input-shell">
-              <input id="hotIas" name="hotIas" autocomplete="off" type="number" inputmode="decimal" min="1" max="250" step="1" placeholder="—">
-              <b>kt</b>
+              <button id="hotElevSign" class="sign-toggle" type="button" aria-pressed="false" aria-label="Toggle positive or negative elevation">+</button>
+              <input id="hotElevation" name="hotElevation" autocomplete="off" type="number" inputmode="numeric" min="0" max="15000" step="1" placeholder="—">
+              <b>ft MSL</b>
             </div>
-            <small>IAS on the final segment</small>
+            <small>Elevation of altimeter source. ISA temperature falls about 1.98°C per 1,000 ft.</small>
           </label>
           <label class="field">
-            <span>Wind angle to runway</span>
+            <span>Wind angle</span>
             <div class="input-shell">
               <input id="hotWindAngle" name="hotWindAngle" autocomplete="off" type="number" inputmode="decimal" min="0" max="180" step="1" value="0" placeholder="0">
               <b>°</b>
@@ -427,9 +427,9 @@
 
   <footer>
     <span>Temperature &amp; Descent Calculator</span>
-    <span>Version 1.4.4 · Works offline after first successful load</span>
+    <span>Version 1.4.5 · Works offline after first successful load</span>
   </footer>
 
-  <script src="app.js?v=1.4.4" defer></script>
+  <script src="app.js?v=1.4.5" defer></script>
 </body>
 </html>
