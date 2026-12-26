@@ -40,7 +40,7 @@ function checkAltitudeRow(input) {
   const raw = input.value.trim();
   if (raw === '') { checkBlurField(input.id, 'validation', null); return true; }
   const value = Number(raw);
-  const elevation = Number($('elevation').value.trim());
+  const elevation = signedElevation('elevation');
   let message = null;
   if (!Number.isFinite(value) || value > 22000) message = 'Enter a procedure altitude no higher than 22,000 ft MSL.';
   else if ($('elevation').value.trim() !== '' && Number.isFinite(elevation) && value < elevation) {
@@ -319,10 +319,18 @@ function tempLiveError(id) {
     ? (units.temp === 'f' ? 'OAT must be between −58°F and 122°F for this page (tap +/− for a below-zero OAT).' : 'OAT must be between −50°C and 50°C for this page (tap +/− for a below-zero OAT).')
     : null;
 }
+// Elevation is magnitude + explicit +/− switch (default +, below-sea-level
+// airports tap −), same pattern as the temperature fields.
+function signedElevation(id) {
+  const raw = $(id).value.trim();
+  if (raw === '' || raw === '-') return NaN;
+  const negative = id === 'hotElevation' ? hotElevNegative : coldElevNegative;
+  return (negative ? -1 : 1) * Math.abs(Number(raw));
+}
 function elevationLiveError(id) {
   const raw = $(id).value.trim();
   if (raw === '' || raw === '-') return null;
-  const value = Number(raw);
+  const value = signedElevation(id);
   return !Number.isFinite(value) || value < -1500 || value > 15000
     ? 'Enter a valid airport elevation between −1,500 and 15,000 ft MSL.' : null;
 }
@@ -683,7 +691,7 @@ function calculate() {
   const windSpeedValue = $('coldWindSpeed').value.trim();
   const angleValue = $('coldAngle').value.trim();
   const temp = getCanonical('temperature');
-  const elevation = Number(elevationValue);
+  const elevation = signedElevation('elevation');
   const qnh = getCanonical('coldQnh');
   const ias = Number(iasValue);
   const windAngle = windAngleValue === '' ? 0 : Number(windAngleValue);
@@ -917,6 +925,13 @@ $('hotTempSign').addEventListener('click', () => { hotTempNegative = !hotTempNeg
 let coldTempNegative = true;
 function syncColdTempSign() { const b = $('coldTempSign'); b.textContent = coldTempNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(coldTempNegative)); }
 $('coldTempSign').addEventListener('click', () => { coldTempNegative = !coldTempNegative; syncColdTempSign(); syncCanonicalFromDisplay('temperature'); checkLiveField('temperature'); });
+// Elevation sign: positive by default (below-sea-level airports tap −).
+let coldElevNegative = false;
+function syncColdElevSign() { const b = $('coldElevSign'); b.textContent = coldElevNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(coldElevNegative)); }
+$('coldElevSign').addEventListener('click', () => { coldElevNegative = !coldElevNegative; syncColdElevSign(); checkLiveField('elevation'); });
+let hotElevNegative = false;
+function syncHotElevSign() { const b = $('hotElevSign'); b.textContent = hotElevNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(hotElevNegative)); }
+$('hotElevSign').addEventListener('click', () => { hotElevNegative = !hotElevNegative; syncHotElevSign(); checkLiveField('hotElevation'); });
 function calculateHot() {
   clearHotValidation();
   normalizeAllInputs();
@@ -928,7 +943,7 @@ function calculateHot() {
   const windSpeedValue = $('hotWindSpeed').value.trim();
   const angleValue = $('hotAngle').value.trim();
   const oat = getCanonical('hotTemperature');
-  const elevation = Number(elevValue);
+  const elevation = signedElevation('hotElevation');
   const qnh = getCanonical('hotQnh');
   const ias = Number(iasValue);
   const windAngle = windAngleValue === '' ? 0 : Number(windAngleValue);
@@ -996,9 +1011,9 @@ $('modeHot').addEventListener('click', () => setMode('hot'));
 $('calculateHot').addEventListener('click', calculateHot);
 // Example/reset values are canonical (35°C, 1013 hPa, 10 kt); setCanonical
 // renders them in whichever unit is currently displayed.
-$('loadHotExample').addEventListener('click', () => { setCanonical('hotTemperature', 35); $('hotElevation').value = 5000; setCanonical('hotQnh', 1013); $('hotIas').value = 140; $('hotWindAngle').value = 0; setCanonical('hotWindSpeed', 10); $('hotAngle').value = 3; ['hotTemperature','hotElevation','hotIas','hotWindAngle','hotWindSpeed','hotQnh','hotAngle'].forEach(clearFieldMark); clearHotValidation(); });
+$('loadHotExample').addEventListener('click', () => { setCanonical('hotTemperature', 35); hotElevNegative = false; syncHotElevSign(); $('hotElevation').value = 5000; setCanonical('hotQnh', 1013); $('hotIas').value = 140; $('hotWindAngle').value = 0; setCanonical('hotWindSpeed', 10); $('hotAngle').value = 3; ['hotTemperature','hotElevation','hotIas','hotWindAngle','hotWindSpeed','hotQnh','hotAngle'].forEach(clearFieldMark); clearHotValidation(); });
 $('clearHot').addEventListener('click', () => {
-  setCanonical('hotTemperature', null); $('hotElevation').value = ''; setCanonical('hotQnh', 1013);
+  setCanonical('hotTemperature', null); hotElevNegative = false; syncHotElevSign(); $('hotElevation').value = ''; setCanonical('hotQnh', 1013);
   $('hotIas').value = ''; $('hotWindAngle').value = 0; setCanonical('hotWindSpeed', 0); $('hotAngle').value = 3;
   ['hotTemperature','hotElevation','hotIas','hotWindAngle','hotWindSpeed','hotQnh','hotAngle'].forEach(clearFieldMark); clearHotValidation(); $('hotEmptyState').hidden = false; $('hotResults').hidden = true;
 });
@@ -1133,10 +1148,10 @@ document.addEventListener('focusin', event => {
   }
 });
 $('loadExample').addEventListener('click', () => {
-  setCanonical('temperature', -20); $('elevation').value = 1200; setCanonical('coldQnh', 1013); $('coldIas').value = 135; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 10); $('coldAngle').value = '3.0'; rebuildRows(exampleRows); ['temperature','elevation','coldIas','coldWindAngle','coldWindSpeed','coldQnh'].forEach(clearFieldMark); clearValidation();
+  setCanonical('temperature', -20); coldElevNegative = false; syncColdElevSign(); $('elevation').value = 1200; setCanonical('coldQnh', 1013); $('coldIas').value = 135; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 10); $('coldAngle').value = '3.0'; rebuildRows(exampleRows); ['temperature','elevation','coldIas','coldWindAngle','coldWindSpeed','coldQnh'].forEach(clearFieldMark); clearValidation();
 });
 $('clearCold').addEventListener('click', () => {
-  setCanonical('temperature', null); $('elevation').value = ''; setCanonical('coldQnh', 1013); $('coldIas').value = ''; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 0); $('coldAngle').value = '3.0';
+  setCanonical('temperature', null); coldElevNegative = false; syncColdElevSign(); $('elevation').value = ''; setCanonical('coldQnh', 1013); $('coldIas').value = ''; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 0); $('coldAngle').value = '3.0';
   rebuildRows(initialRows);
   ['temperature','elevation','coldIas','coldWindAngle','coldWindSpeed','coldQnh'].forEach(clearFieldMark); clearValidation(); lastResults = null; $('emptyState').hidden = false; $('results').hidden = true;
 });

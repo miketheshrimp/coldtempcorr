@@ -88,7 +88,8 @@
           <label class="field">
             <span>Airport elevation</span>
             <div class="input-shell mandatory-shell">
-              <input id="elevation" name="elevation" autocomplete="off" type="number" inputmode="numeric" min="-1500" max="15000" step="1" placeholder="—">
+              <button id="coldElevSign" class="sign-toggle" type="button" aria-pressed="false" aria-label="Toggle positive or negative elevation">+</button>
+              <input id="elevation" name="elevation" autocomplete="off" type="number" inputmode="numeric" min="0" max="15000" step="1" placeholder="—">
               <b>ft MSL</b>
             </div>
             <small>Elevation of altimeter source</small>
@@ -289,7 +290,8 @@
           <label class="field">
             <span>Airport elevation</span>
             <div class="input-shell">
-              <input id="hotElevation" name="hotElevation" autocomplete="off" type="number" inputmode="numeric" min="-1500" max="15000" step="1" placeholder="—">
+              <button id="hotElevSign" class="sign-toggle" type="button" aria-pressed="false" aria-label="Toggle positive or negative elevation">+</button>
+              <input id="hotElevation" name="hotElevation" autocomplete="off" type="number" inputmode="numeric" min="0" max="15000" step="1" placeholder="—">
               <b>ft MSL</b>
             </div>
             <small>Elevation of altimeter source. ISA temperature falls about 1.98°C per 1,000 ft.</small>
@@ -425,9 +427,9 @@
 
   <footer>
     <span>Temperature &amp; Descent Calculator</span>
-    <span>Version 1.4.3 · Works offline after first successful load</span>
+    <span>Version 1.4.4 · Works offline after first successful load</span>
   </footer>
 
-  <script src="app.js?v=1.4.3" defer></script>
+  <script src="app.js?v=1.4.4" defer></script>
 </body>
 </html>
