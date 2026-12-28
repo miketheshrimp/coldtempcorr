@@ -292,6 +292,23 @@ html[data-theme="day"] .mandatory-note { color: #8a6400; }
 .hot-table th:nth-child(3), .hot-table td:nth-child(3) { width: 24%; }
 .hot-table th:nth-child(4), .hot-table td:nth-child(4) { width: 18%; }
 .hot-formula-note { color: var(--form-muted); font-size: 11px; line-height: 1.6; margin: 18px 0 0; }
+/* Split workspace (above 1000px, e.g. iPad landscape 1180px): the input
+   panel is capped near 620px by the workspace max-width, so the
+   three-column conditions grid at desktop sizes squeezes the number
+   inputs until values clip (QNH 1013 showed only "1" at 1180px and was
+   still clipped at 1500px). Compact the conditions controls whenever the
+   workspace is split, so a two-digit temperature and a four-digit QNH
+   stay fully visible beside their sign/unit switches. */
+@media (min-width: 1001px) {
+  .input-panel, .results-panel { padding: 26px 24px; }
+  .conditions-grid, .hot-conditions-grid { grid-template-columns: minmax(0,1.3fr) minmax(0,0.75fr) minmax(0,1fr); gap: 8px; }
+  .input-shell { min-height: 48px; }
+  .input-shell input, .input-shell select { padding-left: 10px; font-size: 17px; }
+  .input-shell b { padding-right: 9px; }
+  .sign-toggle { min-width: 32px; height: 30px; margin-left: 6px; font-size: 13px; padding: 0 6px; }
+  .unit-toggle { margin-right: 4px; padding: 1px; }
+  .unit-opt { padding: 2px 4px; font-size: 10px; }
+}
 @media (max-width: 1000px) {
   .workspace { margin: 0 2vw; grid-template-columns: 1fr; }
   .results-panel { min-height: 600px; }

@@ -1,6 +1,6 @@
 # Temperature & Descent Calculator — 温度与下降计算器
 
-**Version 1.4.5 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
+**Version 1.4.6 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
 
 > [!CAUTION]
 > This is a planning and educational tool, not approved navigation equipment. Always follow the current procedure, applicable authority guidance, aircraft and operator limitations, chart notes, and ATC instructions. Independently verify every operational value before use.
@@ -68,6 +68,7 @@ The app has two modes, switched at the top of the page: **Cold correction** (低
 - v1.4.3 只填 DA/MDA 时，只要填了 IAS，结果下方加一条精简下降率：GS + Standard VS + Target VSI（低温下保持真实下滑道时 VSI 应指示的值，突出显示）。下降率本来就不依赖程序高度，Target VSI 与 FAF+DA 剖面模式同条件算出的值完全一致；没填 IAS 时仍只出修正表。
 - v1.4.4 机场标高也加 +/− 正负开关（Cold、Hot 两页，默认正，海平面以下机场点 −），与温度同一套显式符号；Load example 和 Reset 都回到正号。正负开关不再用红/蓝区分（避免色盲歧义），统一跟随页面配色，符号本身即状态。
 - v1.4.5 IAS 与机场标高交换位置（Cold、Hot 两页）：第一行温度/IAS/QNH，第二行标高/风向夹角/风速；标高列拉宽（四位数完整显示）、夹角列缩短，标签相应缩写为 IAS / Wind angle。
+- v1.4.6 修复 iPad 横屏温度和 QNH 显示不全：横屏时左右分栏、输入区只有约 500px 宽，三列条件框按桌面尺寸排版把数字框挤到只剩一两位（QNH 1013 只显示「1」）；左右分栏时（>1000px）条件区改紧凑尺寸（字号 17px、正负/单位开关缩小、列间距收窄），两位温度和四位 QNH 都完整显示，左右分栏保留，竖屏与手机版不变。
 
 ### 本地运行
 
@@ -136,6 +137,7 @@ Worked example (the app's built-in example): OAT 35°C, elevation 5,000 ft, IAS 
 - v1.4.3 DA/MDA-only results gain a compact descent-rate strip when IAS is entered: GS + standard VS + target VSI (the indication for holding the true glide path in cold air, highlighted). The rate never depended on procedure altitudes, and the target VSI matches profile mode exactly for the same conditions; without IAS the correction table stands alone as before.
 - v1.4.4 airport elevation gains the same explicit +/− sign switch as temperature (both pages, positive by default; below-sea-level airports tap −); Load example and Reset restore the positive sign. Sign switches no longer use red/blue (color-vision ambiguity) — they follow the selected palette, and the symbol itself carries the state.
 - v1.4.5 IAS and airport elevation swap places (both pages): temperature/IAS/QNH on the first row, elevation/wind angle/wind speed on the second; the elevation column widens (four digits fully visible), the wind-angle column narrows, labels shorten to IAS / Wind angle.
+- v1.4.6 fixes clipped temperature and QNH values in iPad landscape: the split workspace leaves the input panel only ~500px wide, and the three-column conditions grid at desktop sizes squeezed the number inputs to one or two digits (QNH 1013 showed only "1"). Whenever the workspace is split (>1000px) the conditions controls now use compact sizing (17px inputs, smaller sign/unit switches, tighter gaps) so a two-digit temperature and four-digit QNH stay fully visible; the split layout, portrait and phone layouts are unchanged.
 
 ### Run locally
 
