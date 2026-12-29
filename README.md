@@ -1,6 +1,6 @@
 # Temperature & Descent Calculator — 温度与下降计算器
 
-**Version 1.4.6 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
+**Version 1.4.7 · Live apps:** [rack.228311.xyz:49173](https://rack.228311.xyz:49173/) · [tool.228311.xyz:49173](https://tool.228311.xyz:49173/)
 
 > [!CAUTION]
 > This is a planning and educational tool, not approved navigation equipment. Always follow the current procedure, applicable authority guidance, aircraft and operator limitations, chart notes, and ATC instructions. Independently verify every operational value before use.
@@ -30,7 +30,7 @@ The app has two modes, switched at the top of the page: **Cold correction** (低
 3. 输入 QNH（900–1,100 hPa，默认 1013）、IAS（1–600 节），以及风向与跑道的夹角（0–180°，0° 为正顶风、90° 为纯侧风、180° 为正顺风）和风速（0–200 节）。顶风分量由页面按 风速 × cos(夹角) 算出。
 4. 下滑角从下拉菜单选，默认 3.0°，2.8° 至 3.5°、每档 0.1°。
 5. 输入程序各点的发布高度。初始行包括 IAF、IF、FAF、Step-down Fix、DA/MDA、GA ALT、Holding、MSA；可添加、删除、改名和拖动排序。输入高度即激活该点，清空即完全排除该点。
-6. 选择 **Calculate corrections**。
+6. 结果实时显示，无需按计算按钮。
 
 结果包括每一点的机场上高、修正量和应飞的修正指示高度，以及最后航段的标准垂直速度、低温几何下降率和座舱 VSI 指示估计值，并附下降剖面图。
 
@@ -39,7 +39,7 @@ The app has two modes, switched at the top of the page: **Cold correction** (低
 输入范围：OAT −50 至 50°C（输入数值后点 +/− 切换正负，零下也可以查垂直速度）；机场标高 −1,500 至 15,000 英尺；QNH 900–1,100 hPa（默认 1013）；IAS 1–600 节；风向与跑道的夹角 0–180° 和风速 0–200 节（顶风分量由页面按 风速 × cos(夹角) 算出，夹角小于 90° 为顶风、大于 90° 为顺风）；下滑角 0.5–6°（默认 3.0°，以 0.1° 为步长）。
 
 1. 输入 OAT、机场标高、QNH、IAS、风向夹角和风速、下滑角。
-2. 选择 **Calculate**。地速是输出，不是输入。
+2. 结果实时显示。地速是输出，不是输入。
 
 示例（与应用内示例一致）：OAT 35°C、机场标高 5,000 英尺、IAS 140 节、风速 10 节、夹角 0°（即顶风 10 节）、QNH 1013 hPa、下滑角 3.0°，得到 TAS 159 节、地速 149 节、标称下降率 789 英尺/分钟；几何下滑道指示垂直速度 713 英尺/分钟；FMC 下滑道指示垂直速度 789 英尺/分钟、真下降率 874 英尺/分钟、真下滑角 3.32°。
 
@@ -68,6 +68,7 @@ The app has two modes, switched at the top of the page: **Cold correction** (低
 - v1.4.3 只填 DA/MDA 时，只要填了 IAS，结果下方加一条精简下降率：GS + Standard VS + Target VSI（低温下保持真实下滑道时 VSI 应指示的值，突出显示）。下降率本来就不依赖程序高度，Target VSI 与 FAF+DA 剖面模式同条件算出的值完全一致；没填 IAS 时仍只出修正表。
 - v1.4.4 机场标高也加 +/− 正负开关（Cold、Hot 两页，默认正，海平面以下机场点 −），与温度同一套显式符号；Load example 和 Reset 都回到正号。正负开关不再用红/蓝区分（避免色盲歧义），统一跟随页面配色，符号本身即状态。
 - v1.4.5 IAS 与机场标高交换位置（Cold、Hot 两页）：第一行温度/IAS/QNH，第二行标高/风向夹角/风速；标高列拉宽（四位数完整显示）、夹角列缩短，标签相应缩写为 IAS / Wind angle。
+- v1.4.7 入口标高与实时结果（iPad 横屏实测反馈 8 条）：新增跑道入口标高输入（带 +/−、不填默认等于机场标高），DA/MDA 修正按入口标高为基准、其他点按机场标高——机场标高是着陆区最高点，DA 相对入口，入口低时 DA 距机场标高可能小于 200 英尺、修正被压小；距基准小于 200 英尺的行单独红字报错、其他行照常，入口高于机场标高也报错。去掉行开关（填了=开、空着=关）和 Calculate 按钮（输入后实时出结果、不自动滚动，Hot 页同样）；不填 IAS 也出修正表（剖面/VSI 才需要 IAS+QNH）；°C/°F 开关与温度数字拉开防误触；结果字号放大；结果可按输入顺序/高度排序；新增 Exact 列（不取整），Result 改 Result ↑（向上取整）。条件区横屏/手机改两列。示例换成兰州 ZLLL ILS 36R −20°C（机场 6,388、入口 6,329、DA 6,529）。
 - v1.4.6 修复 iPad 横屏温度和 QNH 显示不全：横屏时左右分栏、输入区只有约 500px 宽，三列条件框按桌面尺寸排版把数字框挤到只剩一两位（QNH 1013 只显示「1」）；左右分栏时（>1000px）条件区改紧凑尺寸（字号 17px、正负/单位开关缩小、列间距收窄），两位温度和四位 QNH 都完整显示，左右分栏保留，竖屏与手机版不变。
 
 ### 本地运行
@@ -137,6 +138,7 @@ Worked example (the app's built-in example): OAT 35°C, elevation 5,000 ft, IAS 
 - v1.4.3 DA/MDA-only results gain a compact descent-rate strip when IAS is entered: GS + standard VS + target VSI (the indication for holding the true glide path in cold air, highlighted). The rate never depended on procedure altitudes, and the target VSI matches profile mode exactly for the same conditions; without IAS the correction table stands alone as before.
 - v1.4.4 airport elevation gains the same explicit +/− sign switch as temperature (both pages, positive by default; below-sea-level airports tap −); Load example and Reset restore the positive sign. Sign switches no longer use red/blue (color-vision ambiguity) — they follow the selected palette, and the symbol itself carries the state.
 - v1.4.5 IAS and airport elevation swap places (both pages): temperature/IAS/QNH on the first row, elevation/wind angle/wind speed on the second; the elevation column widens (four digits fully visible), the wind-angle column narrows, labels shorten to IAS / Wind angle.
+- v1.4.7 threshold elevation and live results (eight points from iPad-landscape use): new runway threshold elevation input (with +/−, blank = airport elevation); the DA/MDA correction uses the threshold as datum, other points keep the airport elevation — aerodrome elevation is the highest point of the landing area while DA is relative to the threshold, so a low threshold can leave DA under 200 ft above airport elevation and shrink its correction. A point under 200 ft above its datum is flagged in its own row while the rest still calculate; a threshold above airport elevation is also flagged. Row switches are gone (filled = on, blank = off) and so is the Calculate button (results update live, no auto-scroll; Hot page too). The correction table now shows without IAS (only profile/VSI need IAS+QNH). The °C/°F switch is spaced away from the temperature digits, result type is larger, results can sort by input order or altitude, and a new Exact column shows the unrounded corrected altitude beside Result ↑ (rounded up). Conditions use two columns in split/phone layouts. The example is now Lanzhou ZLLL ILS RWY 36R at −20°C (airport 6,388, threshold 6,329, DA 6,529).
 - v1.4.6 fixes clipped temperature and QNH values in iPad landscape: the split workspace leaves the input panel only ~500px wide, and the three-column conditions grid at desktop sizes squeezed the number inputs to one or two digits (QNH 1013 showed only "1"). Whenever the workspace is split (>1000px) the conditions controls now use compact sizing (17px inputs, smaller sign/unit switches, tighter gaps) so a two-digit temperature and four-digit QNH stay fully visible; the split layout, portrait and phone layouts are unchanged.
 
 ### Run locally
