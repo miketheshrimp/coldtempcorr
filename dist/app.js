@@ -1293,6 +1293,15 @@ async function checkForUpdate() {
         failUpdate(stalledMessage);
       }
     }, ms);
+    // iOS Safari can serve sw.js from its HTTP cache during reg.update(), making
+    // the update check see an unchanged worker forever. Fetch it no-store first
+    // to bust that cache, and remember the server's version for the stall check.
+    let serverVersion = null;
+    try {
+      const swText = await (await fetch('./sw.js', { cache: 'no-store' })).text();
+      const match = swText.match(/app\.js\?v=([0-9.]+)/);
+      if (match) serverVersion = match[1];
+    } catch { /* offline or blocked: reg.update() below still runs */ }
     await reg.update();
     if (reg.waiting) {
       label.textContent = 'Updating…';
@@ -1313,8 +1322,23 @@ async function checkForUpdate() {
       armTakeoverWatch(30000, 'Update is taking long — tap again');
       return;
     }
-    // No new worker: the service-worker file is unchanged, so this is the latest version.
-    // Do not clear caches and do not reload — that would only lose the current inputs.
+    // No new worker. If the server actually has a newer version, the update check
+    // was fooled by a cached sw.js (seen on iOS Safari): reset the worker and
+    // caches, then reload into the fresh version. Only on this explicit tap.
+    const pageVersion = (([...document.querySelectorAll('span')].find(el => el.textContent.startsWith('Version '))?.textContent || '').match(/[0-9]+\.[0-9]+\.[0-9]+/) || [])[0] || '';
+    if (serverVersion && pageVersion && serverVersion !== pageVersion) {
+      label.textContent = 'Updating…';
+      try {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      } catch { /* reload anyway */ }
+      window.location.reload();
+      return;
+    }
+    // Genuinely up to date: do not clear caches and do not reload — that would
+    // only lose the current inputs.
     navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
     restoreUpToDate();
   } catch {
