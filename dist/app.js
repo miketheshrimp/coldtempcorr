@@ -9,15 +9,22 @@ const TABLE = {
   '-50': [60,90,120,150,180,210,240,270,300,450,590,890,1190,1500]
 };
 const TEMPS = [-50, -40, -30, -20, -10, 0, 10];
+// Worked example: Lanzhou Zhongchuan (ZLLL) ILS RWY 36R at −20°C.
+// Airport elevation 6,388 ft (1,947 m), RWY 36R threshold 6,329 ft
+// (1,929 m) — the 59 ft gap is exactly why DA uses the threshold datum:
+// DA 6,529 ft is 200 ft above the threshold but only 141 ft above the
+// airport elevation. FAF 8,858 ft (2,700 m) and MSA 11,811 ft (3,600 m)
+// from the published procedure (metres converted); verify against the
+// current chart before operational use.
 const exampleRows = [
-  ['IAF', 6200],
-  ['IF', 5400],
-  ['FAF', 4200],
-  ['Step-down Fix', 3500],
-  ['DA/MDA', 2600],
-  ['GA ALT', 4600],
-  ['Holding', 6000],
-  ['MSA', 7000]
+  ['IAF', ''],
+  ['IF', ''],
+  ['FAF', 8858],
+  ['Step-down Fix', ''],
+  ['DA/MDA', 6529],
+  ['GA ALT', ''],
+  ['Holding', ''],
+  ['MSA', 11811]
 ];
 const initialRows = exampleRows.map(([label]) => [label, '']);
 const STANDARD_GRADIENT = 0.052;
@@ -41,6 +48,8 @@ function checkAltitudeRow(input) {
   if (raw === '') { checkBlurField(input.id, 'validation', null); return true; }
   const value = Number(raw);
   const elevation = signedElevation('elevation');
+  const thresholdValue = $('thresholdElevation').value.trim();
+  const threshold = thresholdValue === '' ? elevation : signedElevation('thresholdElevation');
   let message = null;
   if (!Number.isFinite(value) || value > 22000) message = 'Enter a procedure altitude no higher than 22,000 ft MSL.';
   else if ($('elevation').value.trim() !== '' && Number.isFinite(elevation) && value < elevation) {
@@ -324,15 +333,25 @@ function tempLiveError(id) {
 function signedElevation(id) {
   const raw = $(id).value.trim();
   if (raw === '' || raw === '-') return NaN;
-  const negative = id === 'hotElevation' ? hotElevNegative : coldElevNegative;
+  const negative = id === 'hotElevation' ? hotElevNegative : id === 'thresholdElevation' ? thrElevNegative : coldElevNegative;
   return (negative ? -1 : 1) * Math.abs(Number(raw));
 }
 function elevationLiveError(id) {
   const raw = $(id).value.trim();
   if (raw === '' || raw === '-') return null;
   const value = signedElevation(id);
-  return !Number.isFinite(value) || value < -1500 || value > 15000
-    ? 'Enter a valid airport elevation between −1,500 and 15,000 ft MSL.' : null;
+  if (!Number.isFinite(value) || value < -1500 || value > 15000) {
+    return 'Enter a valid airport elevation between −1,500 and 15,000 ft MSL.';
+  }
+  // Aerodrome elevation is the highest point of the landing area, so a
+  // threshold above it is a data-entry error.
+  if (id === 'thresholdElevation' && $('elevation').value.trim() !== '') {
+    const airport = signedElevation('elevation');
+    if (Number.isFinite(airport) && value > airport) {
+      return 'Threshold elevation cannot exceed airport elevation (the highest point of the landing area) — check both values.';
+    }
+  }
+  return null;
 }
 function iasLiveError(id) {
   const raw = $(id).value.trim();
@@ -362,6 +381,7 @@ function windSpeedLiveError(id) {
 const LIVE_FIELDS = {
   temperature: { banner: 'validation', check: () => tempLiveError('temperature') },
   elevation: { banner: 'validation', check: () => elevationLiveError('elevation') },
+  thresholdElevation: { banner: 'validation', check: () => elevationLiveError('thresholdElevation') },
   coldIas: { banner: 'validation', check: () => iasLiveError('coldIas') },
   coldWindAngle: { banner: 'validation', check: () => windAngleLiveError('coldWindAngle') },
   coldWindSpeed: { banner: 'validation', check: () => windSpeedLiveError('coldWindSpeed') },
@@ -692,6 +712,8 @@ function calculate() {
   const angleValue = $('coldAngle').value.trim();
   const temp = getCanonical('temperature');
   const elevation = signedElevation('elevation');
+  const thresholdValue = $('thresholdElevation').value.trim();
+  const threshold = thresholdValue === '' ? elevation : signedElevation('thresholdElevation');
   const qnh = getCanonical('coldQnh');
   const ias = Number(iasValue);
   const windAngle = windAngleValue === '' ? 0 : Number(windAngleValue);
@@ -699,7 +721,7 @@ function calculate() {
   const headwind = headwindFromWind(windSpeed, windAngle);
   const angleDeg = Number(angleValue);
   const rows = [...rowsEl.querySelectorAll('.altitude-row')]
-    .filter(row => row.querySelector('.row-toggle').checked)
+    .filter(row => row.querySelector('.altitude-input').value.trim() !== '')
     .map((row, i) => {
       const altitudeValue = row.querySelector('.altitude-input').value.trim();
       return {
@@ -715,7 +737,7 @@ function calculate() {
   // the profile/VSI. Temperature + elevation + the altitude are enough.
   const hasFaf = rows.some(r => /\bP?FAF\b/i.test(r.label));
   const hasDa = rows.some(r => /\bMAP\b|missed approach point|DA\/MDA|\bDA\b|\bMDA\b/i.test(r.label));
-  const profileMode = hasFaf && hasDa;
+  const profileMode = hasFaf && hasDa && iasValue !== '' && qnhValue !== '';
   if (!tempValue) return showValidation('Enter the airport temperature.');
   if (!elevationValue) return showValidation('Enter the airport elevation.');
   if (profileMode && !qnhValue) return showValidation('Enter the QNH (needed for the FAF–DA/MDA profile and VSI).');
@@ -731,18 +753,24 @@ function calculate() {
   if (profileMode && windErr) { checkLiveField('coldWindAngle'); return showValidation(windErr); }
   if (!Number.isFinite(angleDeg) || angleDeg < 2.8 || angleDeg > 3.5) return showValidation('Select a glide slope angle between 2.8° and 3.5°.');
   if (!rows.length) return showValidation('Enter at least one altitude to correct — DA/MDA on its own is enough. Add FAF as well for the final-segment profile and VSI.');
-  if (rows.some(r => !r.altitudeValue || !Number.isFinite(r.altitude))) return showValidation('Enter a published altitude for every active row.');
-  if (rows.some(r => r.altitude > 22000)) return showValidation('Enter a procedure altitude no higher than 22,000 ft MSL.');
-  if (rows.some(r => r.altitude < elevation)) return showValidation('Each active procedure altitude must be at or above the airport elevation.');
+  if (thresholdValue !== '' && (!Number.isFinite(threshold) || threshold < -1500 || threshold > 15000)) return showValidation('Enter a valid threshold elevation between −1,500 and 15,000 ft MSL, or leave it blank.');
 
+  const isDaRow = r => /\bMAP\b|missed approach point|DA\/MDA|\bDA\b|\bMDA\b/i.test(r.label);
   const computed = rows.map(r => {
-    const height = r.altitude - elevation;
+    const datum = isDaRow(r) ? threshold : elevation;
+    const height = r.altitude - datum;
+    let error = null;
+    if (!Number.isFinite(r.altitude)) error = 'not a number';
+    else if (r.altitude > 22000) error = 'above 22,000 ft';
+    else if (isDaRow(r) && thresholdValue !== '' && threshold > elevation) error = 'threshold above airport elevation';
+    else if (height < 200) error = `only ${Math.round(height)} ft above ${isDaRow(r) ? 'threshold' : 'airport'} (< 200)`;
+    if (error) return {...r, datum, height, error, correction: null, corrected: null, trueUncorrected: null};
     const correction = correctionAt(temp, height);
-    return {...r, height, correction, corrected: r.altitude + correction, trueUncorrected: Math.max(0, height - correction)};
+    return {...r, datum, height, error, correction, corrected: r.altitude + correction, trueUncorrected: Math.max(0, height - correction)};
   });
   const faf = computed.find(r => /\bP?FAF\b/i.test(r.label));
   const map = computed.find(r => /\bMAP\b|missed approach point|DA\/MDA|\bDA\b|\bMDA\b/i.test(r.label));
-  if (!profileMode) {
+  if (!profileMode || !faf || !map || faf.error || map.error) {
     // Corrections-only result: no FAF–DA/MDA pair, so no profile/chart.
     // The descent rate itself needs no procedure altitudes, though: with
     // IAS entered, show GS + standard VS + target VSI for the geometric
@@ -750,7 +778,7 @@ function calculate() {
     // factor at the DA/MDA height equals the FAF–DA/MDA factor — the
     // target VSI matches profile mode exactly for the same conditions.
     let vsStrip = null;
-    if (iasValue) {
+    if (iasValue && computed.some(r => !r.error)) {
       if (!Number.isFinite(qnh) || qnh < 900 || qnh > 1100) return showValidation(units.qnh === 'inhg' ? 'Enter a QNH between 26.58 and 32.48 inHg.' : 'Enter a QNH between 900 and 1,100 hPa.');
       if (!Number.isFinite(ias) || ias <= 0 || ias > 250) return showValidation('Enter an IAS between 1 and 250 knots.');
       if (windErr) { checkLiveField('coldWindAngle'); return showValidation(windErr); }
@@ -758,7 +786,8 @@ function calculate() {
       if (!Number.isFinite(groundspeed) || groundspeed <= 0) return showValidation('The calculated groundspeed is not positive — check IAS and headwind component.');
       const gradient = Math.tan(angleDeg * Math.PI / 180);
       const standardVs = groundspeed * FEET_PER_MINUTE_PER_KNOT * gradient;
-      const refRow = map || computed.reduce((lowest, r) => r.height < lowest.height ? r : lowest, computed[0]);
+      const validRows = computed.filter(r => !r.error);
+      const refRow = (map && !map.error) ? map : validRows.reduce((lowest, r) => r.height < lowest.height ? r : lowest, validRows[0]);
       const refHeight = Math.max(refRow.height, 200);
       const layerScale = (refHeight - correctionAt(temp, refHeight)) / refHeight;
       vsStrip = { tas, groundspeed, standardVs, targetVs: standardVs / layerScale, windPhrase: windPhraseFor(headwind) };
@@ -791,6 +820,12 @@ function calculate() {
   renderResults(lastResults);
 }
 
+function renderResultRows(computed) {
+  const ordered = resultSort === 'altitude' ? [...computed].sort((a, b) => a.altitude - b.altitude) : computed;
+  return ordered.map(r => r.error
+    ? `<tr class="row-error"><td>${escapeHtml(displayPointLabel(r.label))}</td><td>${formatFt(r.altitude)}</td><td colspan="3">⚠ ${escapeHtml(r.error)} — check altitude/datum</td></tr>`
+    : `<tr><td>${escapeHtml(displayPointLabel(r.label))}</td><td>${formatFt(r.altitude)}</td><td>+${Math.round(r.correction)} ft</td><td>${formatFt(r.corrected)}</td><td><strong>${formatCorrectedAltitude(r)}</strong></td></tr>`).join('');
+}
 function renderResults(data) {
   $('emptyState').hidden = true;
   $('results').hidden = false;
@@ -808,11 +843,10 @@ function renderResults(data) {
       $('stripTargetVs').textContent = `${Math.round(data.vsStrip.targetVs)} fpm`;
       $('stripTargetNote').textContent = `VSI to hold the true ${data.angleDeg.toFixed(1)}° path in cold air`;
     }
-    $('resultsBody').innerHTML = data.computed.map(r => `<tr><td>${escapeHtml(displayPointLabel(r.label))}</td><td>${formatFt(r.altitude)}</td><td>+${Math.round(r.correction)} ft</td><td><strong>${formatCorrectedAltitude(r)}</strong></td></tr>`).join('');
+    $('resultsBody').innerHTML = renderResultRows(data.computed);
     const extrapolatedOnly = data.computed.some(r => r.height > 5000);
     $('methodNote').innerHTML = `<strong>Calculation note:</strong> Altitude corrections${data.vsStrip ? ' plus descent rate' : ' only'} — no FAF + DA/MDA pair was entered, so the final-segment profile and chart are skipped (correcting DA/MDA on its own, e.g. when radar vectored, needs only temperature, elevation and the DA/MDA altitude).${data.vsStrip ? ` Target VSI is the pressure-derived indication for holding the true ${data.angleDeg.toFixed(1)}° geometric path at GS ${Math.round(data.vsStrip.groundspeed)} kt, using the table layer factor at the DA/MDA height — the same value profile mode gives for these conditions.` : ' Enter IAS as well to see the descent rate for these conditions.'} Values are interpolated from the FAA/ICAO table and shown to the nearest foot.${extrapolatedOnly ? ' One or more points exceed 5,000 ft AAE; those values use a linear extension of the final table interval, which the FAA permits as an optional extrapolation method.' : ''} Operational guidance always takes precedence.`;
     $('chartNarrative').textContent = '';
-    if (window.innerWidth >= 641 && window.innerWidth < 1000) $('results').scrollIntoView({behavior: 'smooth', block: 'start'});
     return;
   }
   $('actualGradient').textContent = `${data.actualAngle.toFixed(2)}°`;
@@ -824,12 +858,11 @@ function renderResults(data) {
   $('indicatedVs').textContent = `${Math.round(data.indicatedVs)} fpm`;
   $('indicatedVsNote').textContent = `pressure-derived · ${((1 / data.layerScale - 1) * 100).toFixed(1)}% sensitivity`;
   $('samePathIndicatedVs').textContent = `${Math.round(data.samePathIndicatedVs)} fpm indicated`;
-  $('resultsBody').innerHTML = data.computed.map(r => `<tr><td>${escapeHtml(displayPointLabel(r.label))}</td><td>${formatFt(r.altitude)}</td><td>+${Math.round(r.correction)} ft</td><td><strong>${formatCorrectedAltitude(r)}</strong></td></tr>`).join('');
+  $('resultsBody').innerHTML = renderResultRows(data.computed);
   const extrapolated = data.computed.some(r => r.height > 5000);
-  $('methodNote').innerHTML = `<strong>Calculation note:</strong> Switched-off rows are excluded entirely from validation, calculations, output, and FAF–DA/MDA analysis. Values are interpolated from the FAA/ICAO table and shown to the nearest foot. ${extrapolated ? 'One or more points exceed 5,000 ft AAE; those values use a linear extension of the final table interval, which the FAA permits as an optional extrapolation method. ' : ''}Groundspeed is derived, not entered: TAS ${Math.round(data.tas)} kt is IAS ${Math.round(data.ias)} kt corrected for density ratio at the airport (station pressure from QNH ${Math.round(data.qnh)} hPa and elevation, and OAT ${Math.round(data.temp)}°C), then GS ${Math.round(data.groundspeed)} kt = TAS − ${data.windPhrase}. The headwind component is calculated from the entered wind (${Math.round(data.windSpeed)} kt at ${Math.round(data.windAngle)}° to the runway: headwind = speed × cos(angle)). The nominal profile uses the selected ${data.angleDeg.toFixed(1)}° glide slope angle (${(data.gradient * 100).toFixed(2)}% gradient). The VSI estimate uses a table-derived average FAF–DA/MDA layer factor of ${data.layerScale.toFixed(4)}. Exact aircraft indication can differ because of the real temperature/virtual-temperature profile, static-system and ADC calibration, instrument lag, and local pressure structure. Operational guidance always takes precedence.`;
+  $('methodNote').innerHTML = `<strong>Calculation note:</strong> Blank rows are excluded; DA/MDA correction uses the threshold elevation as datum when entered, other points use airport elevation; a point less than 200 ft above its datum is flagged in its row and the rest still calculate. Exact is the unrounded corrected altitude; Result rounds up (DA/MDA to 10 ft, others to 100 ft). Values are interpolated from the FAA/ICAO table and shown to the nearest foot. ${extrapolated ? 'One or more points exceed 5,000 ft AAE; those values use a linear extension of the final table interval, which the FAA permits as an optional extrapolation method. ' : ''}Groundspeed is derived, not entered: TAS ${Math.round(data.tas)} kt is IAS ${Math.round(data.ias)} kt corrected for density ratio at the airport (station pressure from QNH ${Math.round(data.qnh)} hPa and elevation, and OAT ${Math.round(data.temp)}°C), then GS ${Math.round(data.groundspeed)} kt = TAS − ${data.windPhrase}. The headwind component is calculated from the entered wind (${Math.round(data.windSpeed)} kt at ${Math.round(data.windAngle)}° to the runway: headwind = speed × cos(angle)). The nominal profile uses the selected ${data.angleDeg.toFixed(1)}° glide slope angle (${(data.gradient * 100).toFixed(2)}% gradient). The VSI estimate uses a table-derived average FAF–DA/MDA layer factor of ${data.layerScale.toFixed(4)}. Exact aircraft indication can differ because of the real temperature/virtual-temperature profile, static-system and ADC calibration, instrument lag, and local pressure structure. Operational guidance always takes precedence.`;
   $('chartNarrative').textContent = `From FAF to DA/MDA at ${Math.round(data.temp)} degrees Celsius, the cold true descent gradient is ${(data.actualGradient*100).toFixed(2)} percent or ${data.actualAngle.toFixed(2)} degrees. At IAS ${Math.round(data.ias)} knots, TAS ${Math.round(data.tas)} knots, ${data.windPhrase} (groundspeed ${Math.round(data.groundspeed)} knots) on a ${data.angleDeg.toFixed(1)} degree glide slope, standard vertical speed is ${Math.round(data.standardVs)} feet per minute, cold geometric vertical speed is ${Math.round(data.actualVs)} feet per minute, and the pressure-derived cockpit VSI indication is ${Math.round(data.indicatedVs)} feet per minute.`;
   requestAnimationFrame(() => drawChart(data));
-  if (window.innerWidth >= 641 && window.innerWidth < 1000) $('results').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 function drawChart(data) {
@@ -927,6 +960,8 @@ function syncColdTempSign() { const b = $('coldTempSign'); b.textContent = coldT
 $('coldTempSign').addEventListener('click', () => { coldTempNegative = !coldTempNegative; syncColdTempSign(); syncCanonicalFromDisplay('temperature'); checkLiveField('temperature'); });
 // Elevation sign: positive by default (below-sea-level airports tap −).
 let coldElevNegative = false;
+let thrElevNegative = false;
+let resultSort = 'input';
 function syncColdElevSign() { const b = $('coldElevSign'); b.textContent = coldElevNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(coldElevNegative)); }
 $('coldElevSign').addEventListener('click', () => { coldElevNegative = !coldElevNegative; syncColdElevSign(); checkLiveField('elevation'); });
 let hotElevNegative = false;
@@ -1136,6 +1171,24 @@ $('addRow').addEventListener('click', () => {
   addAltitudeRow(`Fix ${n}`, '', false, true);
 });
 $('calculate').addEventListener('click', calculate);
+// Preview: live results — any input change recalculates (debounced);
+// incomplete input just leaves the last good result / empty state.
+let liveTimer = 0;
+function scheduleLive() {
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => {
+    const ready = $('temperature').value.trim() !== '' && $('elevation').value.trim() !== '' &&
+      [...rowsEl.querySelectorAll('.altitude-input')].some(el => el.value.trim() !== '');
+    if (ready) calculate();
+  }, 250);
+}
+document.querySelector('#coldWorkspace .input-panel').addEventListener('input', scheduleLive);
+document.querySelector('#coldWorkspace .input-panel').addEventListener('change', scheduleLive);
+document.querySelector('#hotWorkspace .input-panel').addEventListener('input', () => { clearTimeout(liveTimer); liveTimer = setTimeout(calculateHot, 250); });
+function syncThrElevSign() { const b = $('thrElevSign'); b.textContent = thrElevNegative ? '−' : '+'; b.setAttribute('aria-pressed', String(thrElevNegative)); }
+$('thrElevSign').addEventListener('click', () => { thrElevNegative = !thrElevNegative; syncThrElevSign(); checkLiveField('thresholdElevation'); scheduleLive(); });
+$('sortInput').addEventListener('click', () => { resultSort = 'input'; $('sortInput').classList.add('is-active'); $('sortAltitude').classList.remove('is-active'); if (lastResults) $('resultsBody').innerHTML = renderResultRows(lastResults.computed); });
+$('sortAltitude').addEventListener('click', () => { resultSort = 'altitude'; $('sortAltitude').classList.add('is-active'); $('sortInput').classList.remove('is-active'); if (lastResults) $('resultsBody').innerHTML = renderResultRows(lastResults.computed); });
 // Tapping a filled field selects its whole value, so typing replaces it
 // instead of appending — no need to delete the old number first. The rAF
 // deferral is for iOS Safari, which drops a select() issued synchronously
@@ -1148,10 +1201,10 @@ document.addEventListener('focusin', event => {
   }
 });
 $('loadExample').addEventListener('click', () => {
-  setCanonical('temperature', -20); coldElevNegative = false; syncColdElevSign(); $('elevation').value = 1200; setCanonical('coldQnh', 1013); $('coldIas').value = 135; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 10); $('coldAngle').value = '3.0'; rebuildRows(exampleRows); ['temperature','elevation','coldIas','coldWindAngle','coldWindSpeed','coldQnh'].forEach(clearFieldMark); clearValidation();
+  setCanonical('temperature', -20); coldElevNegative = false; syncColdElevSign(); $('elevation').value = 6388; thrElevNegative = false; syncThrElevSign(); $('thresholdElevation').value = 6329; setCanonical('coldQnh', 1013); $('coldIas').value = 135; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 10); $('coldAngle').value = '3.0'; rebuildRows(exampleRows); ['temperature','elevation','thresholdElevation','coldIas','coldWindAngle','coldWindSpeed','coldQnh'].forEach(clearFieldMark); clearValidation(); scheduleLive();
 });
 $('clearCold').addEventListener('click', () => {
-  setCanonical('temperature', null); coldElevNegative = false; syncColdElevSign(); $('elevation').value = ''; setCanonical('coldQnh', 1013); $('coldIas').value = ''; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 0); $('coldAngle').value = '3.0';
+  setCanonical('temperature', null); coldElevNegative = false; syncColdElevSign(); $('elevation').value = ''; thrElevNegative = false; syncThrElevSign(); $('thresholdElevation').value = ''; setCanonical('coldQnh', 1013); $('coldIas').value = ''; $('coldWindAngle').value = 0; setCanonical('coldWindSpeed', 0); $('coldAngle').value = '3.0';
   rebuildRows(initialRows);
   ['temperature','elevation','coldIas','coldWindAngle','coldWindSpeed','coldQnh'].forEach(clearFieldMark); clearValidation(); lastResults = null; $('emptyState').hidden = false; $('results').hidden = true;
 });

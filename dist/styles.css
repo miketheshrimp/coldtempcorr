@@ -498,3 +498,46 @@ html[data-theme="day"] .mandatory-note { color: #8a6400; }
   html[data-preview="phone"] body { height: auto; overflow: visible; }
   html[data-preview="phone"] footer { transform: none; width: auto; }
 }
+
+/* ---- Preview: ZHOU 2026-12-29 feedback round ---- */
+/* 2. No row switches: filled = on, blank = off (phone already hid them). */
+.toggle-wrap { display: none; }
+.altitude-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 34px 28px; }
+.column-labels { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 34px 28px; }
+/* 3. No Calculate button: results update live as values are entered. */
+.calculate-button { display: none; }
+/* 5. Keep the °C/°F switch clear of the temperature digits (mistaps). */
+.temperature-field .unit-toggle { margin-left: 14px; }
+.temperature-field .input-shell input { padding-right: 10px; }
+/* 6. Bigger result type. */
+table { font-size: 14px; }
+th { font-size: 9px; }
+td { padding: 15px 14px; }
+.summary-card strong { font-size: 26px; }
+.vsi-explainer strong { font-size: 30px; }
+.method-note { font-size: 11px; }
+/* 7. Sort toggle + per-row error. */
+.sort-toggle { display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 2px; letter-spacing: 0; }
+.sort-opt { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+.sort-opt.is-active { background: var(--accent); color: var(--ink); }
+tr.row-error td { color: #e5484d; font-weight: 650; }
+/* Split workspace: two roomy columns instead of three squeezed ones, so the
+   threshold field (sign + 4 digits + unit) fits; table cells tighten so the
+   new Exact column does not push Result off the card. */
+@media (min-width: 1001px) {
+  .conditions-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  th, td { padding: 14px 8px; }
+  table { font-size: 13.5px; }
+}
+@media (min-width: 641px) and (max-width: 1000px) {
+  .conditions-grid { grid-template-columns: minmax(0,1.3fr) minmax(0,0.85fr) minmax(0,1fr); gap: 8px; }
+  .input-shell { min-height: 48px; }
+  .input-shell input, .input-shell select { padding-left: 10px; font-size: 17px; }
+  .sign-toggle { min-width: 32px; height: 30px; margin-left: 6px; font-size: 13px; padding: 0 6px; }
+  .unit-toggle { margin-right: 4px; padding: 1px; }
+  .unit-opt { padding: 2px 4px; font-size: 10px; }
+  th, td { padding: 14px 8px; }
+}
+:where(html.phone-layout) .conditions-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+:where(html.phone-layout) th, :where(html.phone-layout) td { padding: 10px 6px; }
+:where(html.phone-layout) table { font-size: 12.5px; }

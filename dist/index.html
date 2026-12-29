@@ -70,7 +70,7 @@
             <h2>Conditions</h2>
           </div>
           <div class="heading-actions">
-            <button id="loadExample" class="text-button" type="button">Load example</button>
+            <button id="loadExample" class="text-button" type="button" title="Lanzhou ZLLL ILS RWY 36R, −20°C">Load example</button>
             <button id="clearCold" class="text-button" type="button">Reset</button>
           </div>
         </div>
@@ -109,6 +109,15 @@
               <b>ft MSL</b>
             </div>
             <small>Elevation of altimeter source</small>
+          </label>
+          <label class="field">
+            <span>Threshold elevation</span>
+            <div class="input-shell">
+              <button id="thrElevSign" class="sign-toggle" type="button" aria-pressed="false" aria-label="Toggle positive or negative threshold elevation">+</button>
+              <input id="thresholdElevation" name="thresholdElevation" autocomplete="off" type="number" inputmode="numeric" min="0" max="15000" step="1" placeholder="= airport">
+              <b>ft MSL</b>
+            </div>
+            <small>Runway threshold — DA/MDA correction datum. Blank = airport elevation</small>
           </label>
           <label class="field">
             <span>Wind angle</span>
@@ -153,10 +162,10 @@
           </div>
           <span class="count-label"><strong id="rowCount">8</strong> entries</span>
         </div>
-        <p class="segment-hint">Entering an altitude switches that fix on; clearing it switches the fix off. Hold <strong>⋮⋮</strong> and drag to reorder. Enter FAF and DA/MDA together to also get the final-segment profile and VSI; DA/MDA alone corrects just the DA/MDA.</p>
+        <p class="segment-hint">A filled row is on, a blank row is off — no separate switch. Hold <strong>⋮⋮</strong> and drag to reorder. Enter FAF and DA/MDA together to also get the final-segment profile and VSI; DA/MDA alone corrects just the DA/MDA.</p>
 
         <div class="column-labels" aria-hidden="true">
-          <span>Use</span><span>Label</span><span>Published altitude</span><span>Order</span><span></span>
+          <span>Label</span><span>Published altitude</span><span>Order</span><span></span>
         </div>
         <div id="altitudeRows" class="altitude-rows"></div>
         <button id="addRow" class="add-button" type="button"><span>＋</span> Add altitude</button>
@@ -188,11 +197,11 @@
           <section class="table-card">
             <div class="table-title">
               <h3>Altitude corrections</h3>
-              <span>ADD TO PUBLISHED</span>
+              <span class="sort-toggle" role="group" aria-label="Result order"><button type="button" id="sortInput" class="sort-opt is-active">Input order</button><button type="button" id="sortAltitude" class="sort-opt">By altitude</button></span>
             </div>
             <div class="table-scroll">
               <table>
-                <thead><tr><th>Point</th><th>Published</th><th>Correction</th><th>Result</th></tr></thead>
+                <thead><tr><th>Point</th><th>Published</th><th>Correction</th><th>Exact</th><th>Result ↑</th></tr></thead>
                 <tbody id="resultsBody"></tbody>
               </table>
             </div>
@@ -427,9 +436,9 @@
 
   <footer>
     <span>Temperature &amp; Descent Calculator</span>
-    <span>Version 1.4.6 · Works offline after first successful load</span>
+    <span>Version 1.4.7 · Works offline after first successful load</span>
   </footer>
 
-  <script src="app.js?v=1.4.6" defer></script>
+  <script src="app.js?v=1.4.7" defer></script>
 </body>
 </html>
